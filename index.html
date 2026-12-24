@@ -1,0 +1,3089 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ノート見本作成ツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-kyokasho: "UD Digi Kyokasho N-R", "UD Digi Kyokasho N-B", "Klee One", "BIZ UDPMincho", "Yu Mincho", serif;
+        }
+
+        body {
+            font-family: sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .a4-paper {
+            width: 210mm;
+            height: 297mm;
+            min-height: 297mm;
+            background-color: white;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+            margin: 0 auto 2rem auto;
+            position: relative;
+            padding: 20mm;
+            box-sizing: border-box;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .a4-paper.a4-landscape {
+            width: 297mm;
+            height: 210mm;
+            min-height: 210mm;
+        }
+
+        .notebook-header {
+            width: 100%;
+            height: 25mm;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 10mm;
+            font-family: var(--font-kyokasho);
+            border-bottom: 2px solid #374151; /* 濃いグレーの線 */
+            padding-bottom: 5mm;
+            box-sizing: border-box;
+        }
+
+        .header-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .header-label {
+            font-size: 14px;
+            color: #4b5563;
+            margin-right: 5mm;
+            white-space: nowrap;
+        }
+
+        .header-line {
+            border-bottom: 1px dashed #9ca3af;
+            height: 20px;
+        }
+
+        .header-date { width: 40mm; }
+        .header-title { width: 60mm; flex-grow: 1; margin: 0 10mm; }
+        .header-name { width: 50mm; }
+
+        .notebook-grid {
+            display: grid;
+            font-family: var(--font-kyokasho);
+            flex-grow: 1;
+        }
+
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-sizing: border-box;
+            line-height: 1;
+        }
+
+        .style-grid .cell {
+            border: 1px solid #16a34a;
+        }
+
+        .style-grid-gray .cell {
+            border: 1px solid #9ca3af;
+        }
+
+        .style-leader .cell {
+            border: 1px solid #16a34a;
+        }
+        .style-leader .cell::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            border-top: 1px dashed #86efac;
+            z-index: 0;
+        }
+        .style-leader .cell::after {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0; left: 50%;
+            border-left: 1px dashed #86efac;
+            z-index: 0;
+        }
+
+        .style-leader-gray .cell {
+            border: 1px solid #9ca3af;
+        }
+        .style-leader-gray .cell::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            border-top: 1px dashed #d1d5db;
+            z-index: 0;
+        }
+        .style-leader-gray .cell::after {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0; left: 50%;
+            border-left: 1px dashed #d1d5db;
+            z-index: 0;
+        }
+
+        .cell-content {
+            z-index: 10;
+            pointer-events: none; /* セル自体をクリックしやすくするため */
+        }
+
+        /* 英語 4線ノート */
+        .english-grid {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            font-family: "Andika", "Century Gothic", "Trebuchet MS", "Helvetica Neue", Arial, sans-serif;
+        }
+        .english-row {
+            position: relative;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .english-row .eng-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            border-top: 1px solid #94a3b8;
+        }
+        .english-row .eng-line-1 { top: 0; }
+        .english-row .eng-line-2 { top: 33.333%; border-top-style: dashed; border-top-color: #cbd5e1; }
+        .english-row .eng-line-3 { top: 66.666%; border-top: 1.6px solid #1f2937; }
+        .english-row .eng-line-4 { top: 100%; transform: translateY(-1px); }
+        .english-row .english-text {
+            position: absolute;
+            left: 4px;
+            right: 4px;
+            top: 0;
+            bottom: 0;
+            display: flex;
+            align-items: flex-end;
+            line-height: 1;
+            white-space: pre;
+            overflow: visible;
+            color: #111827;
+            z-index: 5;
+            cursor: text;
+            box-sizing: border-box;
+        }
+        .english-row .english-text:focus {
+            outline: 2px solid #3b82f6;
+            outline-offset: 2px;
+            background-color: rgba(59,130,246,0.05);
+        }
+
+        /* 編集中のセル */
+        .cell:focus, .np-cell:focus, .math22-cell:focus {
+            outline: 2px solid #3b82f6 !important;
+            background-color: rgba(59, 130, 246, 0.1);
+            z-index: 20;
+        }
+
+        .active-cell-highlight {
+            background-color: rgba(253, 224, 71, 0.5) !important;
+            outline: 2px solid #eab308;
+            outline-offset: -2px;
+            z-index: 5;
+        }
+
+        @media print {
+            html, body {
+                background-color: white !important;
+                height: auto !important;
+                min-height: auto !important;
+                width: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-area {
+                width: 100% !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+                position: static !important;
+            }
+            #scaleWrapper {
+                transform: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                height: auto !important;
+                display: block !important;
+            }
+            .a4-paper {
+                box-shadow: none !important;
+                margin: 0 !important;
+                border: none !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                page-break-after: always;
+                break-after: page;
+            }
+            .a4-paper:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+
+        /* @page のサイズはJSで動的に切り替え（#printPageStyle要素を操作） */
+
+        /* ===== 原稿用紙 (Genko Yoshi) スタイル ===== */
+        .genko-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            border: 3px solid #1a1a1a;
+            box-sizing: border-box;
+            font-family: var(--font-kyokasho);
+            position: relative;
+        }
+
+        /* 横書きヘッダー（タイトル・名前欄） */
+        .genko-header {
+            width: 100%;
+            height: 12mm;
+            min-height: 12mm;
+            border-bottom: 2px solid #1a1a1a;
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            box-sizing: border-box;
+            background: white;
+        }
+
+        .genko-header .header-cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            font-size: 10px;
+            color: #4b5563;
+            padding: 0 3mm;
+        }
+
+        .genko-header .header-cell-title {
+            flex: 1;
+            border-right: 1px solid #16a34a;
+            font-size: 10px;
+            color: #6b7280;
+            justify-content: flex-start;
+            padding-left: 5mm;
+        }
+
+        .genko-header .header-cell-name {
+            width: 60mm;
+            font-size: 10px;
+            color: #6b7280;
+            justify-content: flex-start;
+            padding-left: 3mm;
+        }
+
+        .genko-grid-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .genko-grid {
+            display: grid;
+            height: 100%;
+        }
+
+        .genko-grid .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            box-sizing: border-box;
+            line-height: 1;
+            border: 1px solid #16a34a;
+        }
+
+        /* 列の左右ボーダーをやや太くして列を区別 */
+        .genko-grid .cell.col-border-left {
+            border-left: 1.5px solid #2d8a4e;
+        }
+
+        .genko-grid .cell.col-border-right {
+            border-right: 1.5px solid #2d8a4e;
+        }
+
+        /* 中央折り目線 */
+        .genko-center-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            border-left: 2px solid #1a1a1a;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        /* 魚尾マーク (上) - 下向き三角 */
+        .genko-center-line::before {
+            content: '';
+            position: absolute;
+            top: -3px;
+            left: -7px;
+            width: 0;
+            height: 0;
+            border-left: 7px solid transparent;
+            border-right: 7px solid transparent;
+            border-top: 12px solid #1a1a1a;
+        }
+
+        /* 魚尾マーク (下) - 上向き三角 */
+        .genko-center-line::after {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: -7px;
+            width: 0;
+            height: 0;
+            border-left: 7px solid transparent;
+            border-right: 7px solid transparent;
+            border-bottom: 12px solid #1a1a1a;
+        }
+
+        /* 句読点を右上に配置（縦書き用） */
+        .cell-content.punctuation {
+            position: absolute;
+            top: 0;
+            right: 0;
+            left: auto;
+            bottom: auto;
+            width: 50%;
+            height: 50%;
+            font-size: 0.8em;
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-start;
+            line-height: 1;
+            transform: translate(20%, -30%);
+        }
+
+        /* 句読点を左下に配置（横書き用） */
+        .cell-content.punctuation-horizontal {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            top: auto;
+            right: auto;
+            width: 50%;
+            height: 50%;
+            font-size: 0.8em;
+            display: flex;
+            justify-content: flex-start;
+            align-items: flex-end;
+            line-height: 1;
+        }
+
+        /* ===== 数字練習（1年生）スタイル ===== */
+        .number-practice-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .number-practice-top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding-bottom: 2mm;
+            margin-bottom: 2mm;
+        }
+
+        .number-practice-name-line {
+            border-bottom: 1px solid #93c5fd;
+            width: 55mm;
+            height: 14px;
+        }
+
+        .number-practice-date-area {
+            display: flex;
+            align-items: flex-end;
+            gap: 4mm;
+            font-size: 10px;
+            color: #6b7280;
+        }
+
+        .number-practice-date-item {
+            display: flex;
+            align-items: flex-end;
+            gap: 1mm;
+        }
+
+        .number-practice-date-line {
+            border-bottom: 1px solid #93c5fd;
+            display: inline-block;
+        }
+
+        .number-practice-grid {
+            display: grid;
+        }
+
+        .np-cell {
+            border: 1px solid #7dd3fc;
+            position: relative;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .np-cell.practice-cell::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            border-top: 1px dashed #bae6fd;
+            z-index: 0;
+        }
+
+        .np-cell.practice-cell::after {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0; left: 50%;
+            border-left: 1px dashed #bae6fd;
+            z-index: 0;
+        }
+
+        .np-digit {
+            color: #93c5fd;
+            font-weight: bold;
+            line-height: 1;
+            z-index: 1;
+            position: relative;
+            font-family: sans-serif;
+        }
+
+    </style>
+    <style id="printPageStyle">
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen overflow-hidden">
+
+    <div class="w-full md:w-80 bg-white border-b md:border-b-0 md:border-r border-gray-200 p-4 md:p-6 flex flex-col flex-none h-[45vh] md:h-full overflow-y-auto no-print z-10 shadow-lg md:shrink-0">
+        <h1 class="text-xl font-bold mb-4 md:mb-6 text-gray-800">ノート見本作成ツール</h1>
+
+        <div class="mb-5">
+            <div class="flex justify-between items-end mb-1">
+                <label class="block text-sm font-medium text-gray-700">見本テキスト</label>
+                <div class="flex items-center space-x-3">
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="directCellInput" class="form-checkbox h-3 w-3 text-indigo-600" checked>
+                        <span class="ml-1 text-xs text-gray-600 font-bold">マス直接入力</span>
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="enableHighlight" class="form-checkbox h-3 w-3 text-blue-600" checked>
+                        <span class="ml-1 text-xs text-gray-600 font-bold">カーソル同期</span>
+                    </label>
+                    <span id="charCountStatus" class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded font-bold">現在: -行目 / -文字</span>
+                </div>
+            </div>
+            <div id="inputText" contenteditable="true" class="w-full border border-gray-300 rounded-md p-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 overflow-y-auto" style="height: 140px; line-height: 1.6; letter-spacing: 0.1em; white-space: pre-wrap; word-break: break-all;">あいうえお
+かきくけこ
+
+さしすせそ</div>
+            <p class="text-xs text-gray-500 mt-1">※改行すると次の行に移動します。マス直接入力がオンの時は、プレビューのマスをクリックして入力できます。</p>
+            <div class="mt-2">
+                <p class="text-xs text-gray-500 mb-1">文字装飾（テキストを選択してボタンを押す）</p>
+                <div class="flex gap-1 flex-wrap">
+                    <button onclick="wrapSelectedText('#ef4444')" class="px-2 py-1 rounded text-xs font-bold text-white" style="background:#ef4444">赤</button>
+                    <button onclick="wrapSelectedText('#3b82f6')" class="px-2 py-1 rounded text-xs font-bold text-white" style="background:#3b82f6">青</button>
+                    <button onclick="wrapSelectedText('#facc15')" class="px-2 py-1 rounded text-xs font-bold text-gray-800" style="background:#facc15">黄</button>
+                    <button onclick="wrapSelectedText('#22c55e')" class="px-2 py-1 rounded text-xs font-bold text-white" style="background:#22c55e">緑</button>
+                    <button onclick="wrapSelectedText('#f97316')" class="px-2 py-1 rounded text-xs font-bold text-white" style="background:#f97316">橙</button>
+                    <button onclick="removeColorTags()" class="px-2 py-1 rounded text-xs font-bold text-gray-700 bg-gray-200 hover:bg-gray-300">装飾を消す</button>
+                    <button onclick="toggleGroupText()" class="px-2 py-1 ml-2 rounded text-xs font-bold text-gray-700 border border-gray-400 bg-white hover:bg-gray-100 flex items-center">
+                        <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                        1マスにまとめる
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-5">
+            <label class="block text-sm font-medium text-gray-700 mb-1">ヘッダーの表示</label>
+            <label class="inline-flex items-center">
+                <input type="checkbox" id="showHeader" class="form-checkbox text-blue-600">
+                <span class="ml-2 text-sm">日付・タイトル・名前欄を追加</span>
+            </label>
+        </div>
+
+        <div class="mb-5 border-t border-gray-200 pt-4">
+            <h2 class="text-sm font-bold text-gray-700 mb-2">テンプレート（プリセット）</h2>
+            <select id="templateSelect" class="w-full border border-gray-300 rounded-md p-2 text-sm mb-4">
+                <option value="custom">カスタム設定</option>
+                <option value="kokugo-15">国語 15マス（縦書き）</option>
+                <option value="kokugo-12">国語 12マス（縦書き）</option>
+                <option value="math-17">算数 1〜10・＋－練習（縦書き）</option>
+                <option value="math-22">算数ノート 15mm方眼</option>
+                <option value="square-12">12mm方眼</option>
+                <option value="genko-400">原稿用紙 400字（縦書き）</option>
+                <option value="math-number-1">算数 数字練習 1〜10（1年生）</option>
+                <option value="english-4line">英語 4線ノート（横書き）</option>
+            </select>
+
+            <label class="block text-sm font-medium text-gray-700 mb-1">文字の向き</label>
+            <div class="flex flex-col space-y-2">
+                <label class="inline-flex items-center">
+                    <input type="radio" name="direction" value="vertical" class="form-radio text-blue-600" checked>
+                    <span class="ml-2 text-sm">縦書き（右上からスタート）</span>
+                </label>
+                <label class="inline-flex items-center">
+                    <input type="radio" name="direction" value="horizontal" class="form-radio text-blue-600">
+                    <span class="ml-2 text-sm">横書き（左上からスタート）</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="mb-5 border-t border-gray-200 pt-4">
+            <h2 class="text-sm font-bold text-gray-700 mb-2">ノートの規格</h2>
+            <div class="flex space-x-4">
+                <div class="flex-1">
+                    <label class="block text-xs text-gray-600 mb-1">1行のマス数</label>
+                    <input type="number" id="colsCount" value="10" min="5" max="30" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                </div>
+                <div class="flex-1">
+                    <label class="block text-xs text-gray-600 mb-1">行数</label>
+                    <input type="number" id="rowsCount" value="7" min="3" max="25" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-5">
+            <label class="block text-sm font-medium text-gray-700 mb-1">マス目の種類</label>
+            <select id="gridStyle" class="w-full border border-gray-300 rounded-md p-2 text-sm">
+                <option value="style-leader">十字リーダーあり（緑）</option>
+                <option value="style-grid">マス目のみ（緑）</option>
+                <option value="style-leader-gray">十字リーダーあり（グレー）</option>
+                <option value="style-grid-gray">マス目のみ（グレー）</option>
+                <option value="style-none">枠線なし（白紙）</option>
+            </select>
+        </div>
+
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-1">
+                文字の大きさ: <span id="fontSizeDisplay">80</span>%
+            </label>
+            <input type="range" id="fontSizeRatio" min="30" max="100" value="80" class="w-full">
+            <p class="text-xs text-gray-500 mt-1">※マスに対する大きさの割合です。</p>
+        </div>
+
+        <div class="mb-5 border-t border-gray-200 pt-4">
+            <h2 class="text-sm font-bold text-gray-700 mb-2">手書きモード</h2>
+            <label class="inline-flex items-center mb-3">
+                <input type="checkbox" id="drawingMode" class="form-checkbox text-purple-600">
+                <span class="ml-2 text-sm">手書きモードをオン</span>
+            </label>
+            <div id="drawingTools" class="hidden">
+                <div class="mb-2">
+                    <label class="block text-xs text-gray-600 mb-1">ツール</label>
+                    <div class="flex gap-1 flex-wrap">
+                        <button id="toolSelect" data-tool="select" onclick="setDrawTool('select')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">選択/移動</button>
+                        <button id="toolFree" data-tool="free" onclick="setDrawTool('free')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-purple-500 bg-purple-500 text-white">手書き</button>
+                        <button id="toolEraser" data-tool="eraser" onclick="setDrawTool('eraser')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">消しゴム</button>
+                    </div>
+                    <div class="flex gap-1 flex-wrap mt-1">
+                        <button id="toolLine" data-tool="line" onclick="setDrawTool('line')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">直線</button>
+                        <button id="toolCircle" data-tool="circle" onclick="setDrawTool('circle')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">○</button>
+                        <button id="toolTriangle" data-tool="triangle" onclick="setDrawTool('triangle')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">△</button>
+                        <button id="toolRect" data-tool="rect" onclick="setDrawTool('rect')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">□</button>
+                        <button id="toolStar" data-tool="star" onclick="setDrawTool('star')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">★</button>
+                        <button id="toolText" data-tool="text" onclick="setDrawTool('text')" class="draw-tool-btn flex-1 py-1 rounded text-xs font-bold border-2 border-gray-300 text-gray-600 bg-white">文字</button>
+                    </div>
+                    <div class="mt-2">
+                        <label class="block text-xs text-gray-600 mb-1">スタンプ</label>
+                        <div class="flex gap-1 flex-wrap">
+                            <button onclick="setStamp('maru')" class="stamp-btn flex-1 py-1 rounded text-xs font-bold border border-rose-300 text-rose-600 bg-white hover:bg-rose-50">丸</button>
+                            <button onclick="setStamp('hanamaru')" class="stamp-btn flex-1 py-1 rounded text-xs font-bold border border-rose-300 text-rose-600 bg-white hover:bg-rose-50">花丸</button>
+                            <button onclick="setStamp('check')" class="stamp-btn flex-1 py-1 rounded text-xs font-bold border border-emerald-300 text-emerald-600 bg-white hover:bg-emerald-50">チェック</button>
+                            <button onclick="setStamp('arrow')" class="stamp-btn flex-1 py-1 rounded text-xs font-bold border border-blue-300 text-blue-600 bg-white hover:bg-blue-50">矢印</button>
+                            <button onclick="setStamp('good')" class="stamp-btn flex-1 py-1 rounded text-xs font-bold border border-orange-300 text-orange-600 bg-white hover:bg-orange-50">がんばったね</button>
+                        </div>
+                    </div>
+                    <div id="textSizeRow" class="hidden mt-1">
+                        <label class="block text-xs text-gray-600 mb-1">文字サイズ: <span id="textSizeDisplay">32</span>pt</label>
+                        <input type="range" id="textSize" min="12" max="80" value="32" class="w-full" oninput="drawing.textSize=parseInt(this.value);document.getElementById('textSizeDisplay').textContent=this.value">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="block text-xs text-gray-600 mb-1">色</label>
+                    <div class="flex gap-1 flex-wrap">
+                        <button onclick="setDrawColor('#1e3a8a')" class="w-6 h-6 rounded-full border-2 border-gray-400" style="background:#1e3a8a" title="濃紺"></button>
+                        <button onclick="setDrawColor('#ef4444')" class="w-6 h-6 rounded-full border-2 border-gray-300" style="background:#ef4444" title="赤"></button>
+                        <button onclick="setDrawColor('#3b82f6')" class="w-6 h-6 rounded-full border-2 border-gray-300" style="background:#3b82f6" title="青"></button>
+                        <button onclick="setDrawColor('#22c55e')" class="w-6 h-6 rounded-full border-2 border-gray-300" style="background:#22c55e" title="緑"></button>
+                        <button onclick="setDrawColor('#f97316')" class="w-6 h-6 rounded-full border-2 border-gray-300" style="background:#f97316" title="橙"></button>
+                        <button onclick="setDrawColor('#a855f7')" class="w-6 h-6 rounded-full border-2 border-gray-300" style="background:#a855f7" title="紫"></button>
+                        <button onclick="setDrawColor('#000000')" class="w-6 h-6 rounded-full border-2 border-gray-300" style="background:#000000" title="黒"></button>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="block text-xs text-gray-600 mb-1">太さ: <span id="strokeWidthDisplay">3</span>px</label>
+                    <input type="range" id="strokeWidth" min="1" max="20" value="3" class="w-full" oninput="document.getElementById('strokeWidthDisplay').textContent=this.value">
+                </div>
+                <div class="flex gap-1 mt-1">
+                    <button id="undoBtn" onclick="undoDrawing()" class="flex-1 py-1 rounded text-xs font-bold border border-blue-300 text-blue-600 hover:bg-blue-50">一つ戻る</button>
+                    <button id="deleteSelected" onclick="deleteSelectedElement()" class="flex-1 py-1 rounded text-xs font-bold border border-orange-300 text-orange-600 hover:bg-orange-50 hidden">選択中を削除</button>
+                    <button onclick="clearAllDrawings()" class="flex-1 py-1 rounded text-xs font-bold border border-red-300 text-red-600 hover:bg-red-50">全て消去</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-auto pt-4 border-t border-gray-200 flex flex-col space-y-2">
+            <button onclick="window.print()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded flex items-center justify-center transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                A4サイズで印刷
+            </button>
+            <button onclick="downloadPNG()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded flex items-center justify-center transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                画像 (PNG) を保存
+            </button>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-auto bg-gray-500 print-area flex flex-col items-center py-4 md:py-8">
+        <div id="floatingDrawingToolbar" class="hidden no-print sticky top-3 z-30 mb-4 max-w-[calc(100vw-1rem)] rounded-lg border border-gray-200 bg-white/95 px-3 py-2 shadow-xl backdrop-blur">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <span class="text-xs font-bold text-gray-600">手書き</span>
+                <button data-tool="select" onclick="setDrawTool('select')" class="draw-tool-btn rounded border-2 border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" title="選択/移動">選択</button>
+                <button data-tool="free" onclick="setDrawTool('free')" class="draw-tool-btn rounded border-2 border-purple-500 bg-purple-500 px-2 py-1 text-xs font-bold text-white" title="手書き">ペン</button>
+                <button data-tool="eraser" onclick="setDrawTool('eraser')" class="draw-tool-btn rounded border-2 border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" title="消しゴム">消す</button>
+                <button data-tool="line" onclick="setDrawTool('line')" class="draw-tool-btn rounded border-2 border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" title="直線">線</button>
+                <button data-tool="circle" onclick="setDrawTool('circle')" class="draw-tool-btn rounded border-2 border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" title="円">○</button>
+                <button data-tool="rect" onclick="setDrawTool('rect')" class="draw-tool-btn rounded border-2 border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" title="四角">□</button>
+                <button data-tool="text" onclick="setDrawTool('text')" class="draw-tool-btn rounded border-2 border-gray-300 bg-white px-2 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" title="文字">文字</button>
+                <span class="mx-1 h-6 w-px bg-gray-200"></span>
+                <button onclick="setStamp('maru')" class="stamp-btn rounded border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50" title="丸スタンプ">丸</button>
+                <button onclick="setStamp('hanamaru')" class="stamp-btn rounded border border-rose-300 bg-white px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50" title="花丸スタンプ">花丸</button>
+                <button onclick="setStamp('check')" class="stamp-btn rounded border border-emerald-300 bg-white px-2 py-1 text-xs font-bold text-emerald-600 hover:bg-emerald-50" title="チェックスタンプ">✓</button>
+                <button onclick="setStamp('arrow')" class="stamp-btn rounded border border-blue-300 bg-white px-2 py-1 text-xs font-bold text-blue-600 hover:bg-blue-50" title="矢印スタンプ">→</button>
+                <button onclick="setStamp('good')" class="stamp-btn rounded border border-orange-300 bg-white px-2 py-1 text-xs font-bold text-orange-600 hover:bg-orange-50" title="がんばったねスタンプ">がんばったね</button>
+                <span class="mx-1 h-6 w-px bg-gray-200"></span>
+                <button onclick="setDrawColor('#ef4444', event)" class="draw-color-btn h-7 w-7 rounded-full border-2 border-gray-300" style="background:#ef4444" title="赤"></button>
+                <button onclick="setDrawColor('#3b82f6', event)" class="draw-color-btn h-7 w-7 rounded-full border-2 border-gray-300" style="background:#3b82f6" title="青"></button>
+                <button onclick="setDrawColor('#22c55e', event)" class="draw-color-btn h-7 w-7 rounded-full border-2 border-gray-300" style="background:#22c55e" title="緑"></button>
+                <button onclick="setDrawColor('#000000', event)" class="draw-color-btn h-7 w-7 rounded-full border-2 border-gray-300" style="background:#000000" title="黒"></button>
+                <label class="ml-1 flex items-center gap-1 text-xs font-bold text-gray-600">
+                    太さ
+                    <input type="range" id="toolbarStrokeWidth" min="1" max="20" value="3" class="w-20" oninput="syncStrokeWidth(this.value)">
+                </label>
+                <button onclick="undoDrawing()" class="rounded border border-blue-300 bg-white px-2 py-1 text-xs font-bold text-blue-600 hover:bg-blue-50">戻る</button>
+                <button onclick="deleteSelectedElement()" class="rounded border border-orange-300 bg-white px-2 py-1 text-xs font-bold text-orange-600 hover:bg-orange-50">削除</button>
+            </div>
+        </div>
+        <div id="scaleWrapper" style="transform-origin: top center; display: flex; flex-direction: column; align-items: center;">
+        </div>
+    </div>
+
+    <script>
+        const elements = {
+            input: document.getElementById('inputText'),
+            direction: document.getElementsByName('direction'),
+            cols: document.getElementById('colsCount'),
+            rows: document.getElementById('rowsCount'),
+            style: document.getElementById('gridStyle'),
+            fontSizeRatio: document.getElementById('fontSizeRatio'),
+            fontSizeDisplay: document.getElementById('fontSizeDisplay'),
+            showHeader: document.getElementById('showHeader'),
+            templateSelect: document.getElementById('templateSelect'),
+            scaleWrapper: document.getElementById('scaleWrapper'),
+            directCellInput: document.getElementById('directCellInput')
+        };
+
+        const TEMPLATES = {
+            'kokugo-15': { cols: 15, rows: 10, dir: 'vertical', style: 'style-leader' },
+            'kokugo-12': { cols: 12, rows: 8, dir: 'vertical', style: 'style-leader' },
+            'math-17': { isMath17: true },
+            'math-22': { isMath22: true },
+            'square-12': { cols: 15, rows: 22, dir: 'horizontal', style: 'style-grid-gray' },
+            'genko-400': { cols: 20, rows: 20, dir: 'vertical', style: 'style-genko', isGenko: true },
+            'math-number-1': { isNumberPractice: true },
+            'english-4line': { isEnglish4Line: true }
+        };
+
+        const STORAGE_KEY = 'notebookToolState';
+
+        function loadState() {
+            const savedState = localStorage.getItem(STORAGE_KEY);
+            if (savedState) {
+                try {
+                    const state = JSON.parse(savedState);
+                    if (state.text !== undefined) elements.input.innerHTML = state.text;
+                    if (state.direction) {
+                        elements.direction.forEach(radio => {
+                            radio.checked = (radio.value === state.direction);
+                        });
+                    }
+                    if (state.cols !== undefined) elements.cols.value = state.cols;
+                    if (state.rows !== undefined) elements.rows.value = state.rows;
+                    if (state.style) elements.style.value = state.style;
+                    if (state.showHeader !== undefined) elements.showHeader.checked = state.showHeader;
+                    if (state.templateSelect) elements.templateSelect.value = state.templateSelect;
+                    if (state.fontSizeRatio !== undefined) {
+                        elements.fontSizeRatio.value = state.fontSizeRatio;
+                        elements.fontSizeDisplay.textContent = state.fontSizeRatio;
+                    }
+                    if (state.enableHighlight !== undefined && document.getElementById('enableHighlight')) {
+                        document.getElementById('enableHighlight').checked = state.enableHighlight;
+                    }
+                    if (state.directCellInput !== undefined && elements.directCellInput) {
+                        elements.directCellInput.checked = state.directCellInput;
+                    }
+                } catch (e) {
+                    console.error("ストレージ読み込みエラー:", e);
+                }
+            }
+        }
+
+        function saveState() {
+            const currentDir = Array.from(elements.direction).find(r => r.checked).value;
+            const state = {
+                text: elements.input.innerHTML,
+                direction: currentDir,
+                cols: elements.cols.value,
+                rows: elements.rows.value,
+                style: elements.style.value,
+                showHeader: elements.showHeader.checked,
+                templateSelect: elements.templateSelect.value,
+                fontSizeRatio: elements.fontSizeRatio.value,
+                enableHighlight: document.getElementById('enableHighlight') ? document.getElementById('enableHighlight').checked : true,
+                directCellInput: elements.directCellInput ? elements.directCellInput.checked : true
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        // 初期化時に保存された状態を読み込む
+        loadState();
+
+        function isSpecialTemplate(tid) {
+            return !!(TEMPLATES[tid]?.isGenko || TEMPLATES[tid]?.isNumberPractice || TEMPLATES[tid]?.isMath17 || TEMPLATES[tid]?.isMath22 || TEMPLATES[tid]?.isEnglish4Line);
+        }
+
+        // 専用テンプレートの場合、コントロールを無効化
+        (function applyGenkoDisable() {
+            const tid = elements.templateSelect.value;
+            const special = isSpecialTemplate(tid);
+            elements.cols.disabled = special;
+            elements.rows.disabled = special;
+            elements.style.disabled = special;
+            elements.showHeader.disabled = special;
+            elements.direction.forEach(r => r.disabled = special);
+        })();
+
+        function renderNotebook() {
+            // 再描画でマスが作り直されると、開いたままのマス編集ボックスが持つ
+            // cellDiv参照が無効になり、後のcommitで無関係な位置を書き換えてしまうため破棄する
+            const staleEditor = document.getElementById('direct-cell-editor');
+            if (staleEditor) staleEditor.remove();
+
+            const parsedLines = getTokensFromEditor(elements.input);
+            const fontRatio = parseInt(elements.fontSizeRatio.value) / 100;
+
+            elements.scaleWrapper.innerHTML = '';
+
+            // 原稿用紙モード以外では縦向き印刷に戻す
+            document.getElementById('printPageStyle').textContent = '@media print { @page { size: A4 portrait; margin: 0; } }';
+
+            // 専用テンプレートのレンダラーに分岐
+            const templateId = elements.templateSelect.value;
+            const isGenko = TEMPLATES[templateId]?.isGenko;
+            const isNumberPractice = TEMPLATES[templateId]?.isNumberPractice;
+            if (isGenko) {
+                renderGenkoYoshi(parsedLines, fontRatio);
+                saveState();
+                return;
+            }
+            if (isNumberPractice) {
+                renderNumberPractice(parsedLines, fontRatio);
+                saveState();
+                return;
+            }
+            if (TEMPLATES[templateId]?.isMath17) {
+                renderMath17(parsedLines, fontRatio);
+                saveState();
+                return;
+            }
+            if (TEMPLATES[templateId]?.isMath22) {
+                renderMath22(parsedLines, fontRatio);
+                saveState();
+                return;
+            }
+            if (TEMPLATES[templateId]?.isEnglish4Line) {
+                renderEnglish4Line(parsedLines, fontRatio);
+                saveState();
+                return;
+            }
+
+            const direction = Array.from(elements.direction).find(radio => radio.checked).value;
+            const colsCount = parseInt(elements.cols.value) || 10;
+            const rowsCount = parseInt(elements.rows.value) || 7;
+            const style = elements.style.value;
+
+            const cellsPerLine = colsCount;
+            const maxLines = rowsCount;
+            const includeHeader = elements.showHeader.checked;
+
+            // A4用紙の利用可能サイズ
+            const AVAIL_W_MM = 170;
+            const AVAIL_H_MM = includeHeader ? (257 - 35) : 257;
+
+            let gridCols, gridRows;
+            if (direction === 'horizontal') {
+                gridCols = cellsPerLine;
+                gridRows = maxLines;
+            } else {
+                gridCols = maxLines;
+                gridRows = cellsPerLine;
+            }
+
+            const cellSizeMM = Math.floor(Math.min(AVAIL_W_MM / gridCols, AVAIL_H_MM / gridRows) * 10) / 10;
+            const cellSizePx = cellSizeMM * 3.7795;
+            const fontSize = cellSizePx * fontRatio;
+
+            const gridData = [];
+            const kinsokuChars = ['、', '。', '，', '．', ',', '.', '！', '？', '!', '?'];
+            const EMPTY_TOKEN = { char: '', color: null, sourceIndex: -1 };
+
+            let globalIndex = 0;
+            for (const lineTokens of parsedLines) {
+                let currentLineTokens = [];
+
+                for (let c = 0; c < lineTokens.length; c++) {
+                    const token = lineTokens[c];
+
+                    // 禁則処理
+                    if (currentLineTokens.length === 0 && gridData.length > 0 && kinsokuChars.includes(token.char)) {
+                        const previousLine = gridData[gridData.length - 1];
+                        const last = previousLine[previousLine.length - 1];
+                        previousLine[previousLine.length - 1] = { char: last.char + token.char, color: last.color, sourceIndex: last.sourceIndex };
+                        continue;
+                    }
+
+                    currentLineTokens.push(token);
+                    globalIndex = Math.max(globalIndex, token.sourceIndex + 1);
+                    if (currentLineTokens.length === cellsPerLine) {
+                        gridData.push(currentLineTokens);
+                        currentLineTokens = [];
+                        globalIndex++; // 改行分
+                    }
+                }
+
+                if (currentLineTokens.length > 0 || lineTokens.length === 0) {
+                    while (currentLineTokens.length < cellsPerLine) {
+                        currentLineTokens.push({ char: '', color: null, sourceIndex: globalIndex });
+                        globalIndex++;
+                    }
+                    gridData.push(currentLineTokens);
+                    globalIndex++; // 改行分
+                }
+            }
+
+            if (gridData.length === 0) {
+                const emptyLine = [];
+                for (let i = 0; i < cellsPerLine; i++) {
+                    emptyLine.push({ char: '', color: null, sourceIndex: globalIndex });
+                    globalIndex++;
+                }
+                gridData.push(emptyLine);
+                globalIndex++;
+            }
+            const totalPages = Math.ceil(gridData.length / maxLines) || 1;
+
+            // 各ページを生成
+            for (let p = 0; p < totalPages; p++) {
+                const pageData = gridData.slice(p * maxLines, (p + 1) * maxLines);
+                while (pageData.length < maxLines) {
+                    const emptyLine = [];
+                    for (let i = 0; i < cellsPerLine; i++) {
+                        emptyLine.push({ char: '', color: null, sourceIndex: globalIndex });
+                        globalIndex++;
+                    }
+                    pageData.push(emptyLine);
+                    globalIndex++;
+                }
+
+                const paperDiv = document.createElement('div');
+                paperDiv.className = 'a4-paper';
+                
+                // ヘッダーの追加
+                if (includeHeader) {
+                    const headerDiv = document.createElement('div');
+                    headerDiv.className = 'notebook-header';
+                    headerDiv.innerHTML = `
+                        <div class="header-item">
+                            <span class="header-label">月</span>
+                            <div class="header-line header-date"></div>
+                            <span class="header-label ml-2">日</span>
+                            <div class="header-line header-date"></div>
+                        </div>
+                        <div class="header-item header-title">
+                            <div class="header-line" style="width: 100%;"></div>
+                        </div>
+                        <div class="header-item">
+                            <span class="header-label">なまえ</span>
+                            <div class="header-line header-name"></div>
+                        </div>
+                    `;
+                    paperDiv.appendChild(headerDiv);
+                }
+
+                const gridDiv = document.createElement('div');
+                gridDiv.className = `notebook-grid ${style}`;
+                gridDiv.style.gridTemplateColumns = `repeat(${gridCols}, ${cellSizeMM}mm)`;
+                gridDiv.style.gridTemplateRows = `repeat(${gridRows}, ${cellSizeMM}mm)`;
+                gridDiv.style.fontSize = `${fontSize}px`;
+
+                if (direction === 'horizontal') {
+                    // 横書き: 行(上→下)ごとに、セル(左→右)を並べる
+                    for (let row = 0; row < maxLines; row++) {
+                        const lineData = pageData[row];
+                        for (let col = 0; col < cellsPerLine; col++) {
+                            const t = lineData[col];
+                            const cellDiv = createCell(t, false);
+                            cellDiv.dataset.logicalLine = p * maxLines + row;
+                            cellDiv.dataset.logicalChar = col;
+                            gridDiv.appendChild(cellDiv);
+                        }
+                    }
+                } else {
+                    // 縦書き: gridCols=maxLines列 × gridRows=cellsPerLine行
+                    for (let lineIndex = 0; lineIndex < maxLines; lineIndex++) {
+                        const lineData = pageData[lineIndex];
+                        for (let charIndex = 0; charIndex < cellsPerLine; charIndex++) {
+                            const t = lineData[charIndex];
+                            const cellDiv = createCell(t, true);
+                            cellDiv.dataset.logicalLine = p * maxLines + lineIndex;
+                            cellDiv.dataset.logicalChar = charIndex;
+                            cellDiv.style.gridColumn = maxLines - lineIndex;
+                            cellDiv.style.gridRow = charIndex + 1;
+                            gridDiv.appendChild(cellDiv);
+                        }
+                    }
+                }
+
+                paperDiv.appendChild(gridDiv);
+                elements.scaleWrapper.appendChild(paperDiv);
+            }
+
+            // 描画が更新されるたびに状態を保存する
+            saveState();
+            
+            // DOM形成後にスケール判定を行う
+            setTimeout(adjustScale, 10);
+        }
+
+        function renderGenkoYoshi(parsedLines, fontRatio) {
+            const CELLS_PER_LINE = 20;
+            const MAX_LINES = 20;
+            const HEADER_HEIGHT = 12; // mm（横書きヘッダー高さ）
+
+            const PADDING_TOP = 3;
+            const PADDING_BOTTOM = 5;
+            const PADDING_LR = 5;
+            const AVAIL_W_MM = 297 - (PADDING_LR * 2); // 287mm
+            const AVAIL_H_MM = 210 - PADDING_TOP - PADDING_BOTTOM; // 202mm
+            const gridHeightMM = AVAIL_H_MM - HEADER_HEIGHT; // 190mm
+
+            const cellSizeMM = Math.floor(Math.min(AVAIL_W_MM / MAX_LINES, gridHeightMM / CELLS_PER_LINE) * 100) / 100;
+            const fontSizePx = cellSizeMM * 3.7795 * fontRatio;
+
+            document.getElementById('printPageStyle').textContent = '@media print { @page { size: A4 landscape; margin: 0; } }';
+
+            const gridData = [];
+            const kinsokuChars = ['、', '。', '，', '．', ',', '.', '！', '？', '!', '?'];
+
+            let globalIndex = 0;
+            for (const lineTokens of parsedLines) {
+                let currentLineTokens = [];
+                for (let c = 0; c < lineTokens.length; c++) {
+                    const token = lineTokens[c];
+                    if (currentLineTokens.length === 0 && gridData.length > 0 && kinsokuChars.includes(token.char)) {
+                        const previousLine = gridData[gridData.length - 1];
+                        const last = previousLine[previousLine.length - 1];
+                        previousLine[previousLine.length - 1] = { char: last.char + token.char, color: last.color, sourceIndex: last.sourceIndex };
+                        continue;
+                    }
+                    currentLineTokens.push(token);
+                    globalIndex = Math.max(globalIndex, token.sourceIndex + 1);
+                    if (currentLineTokens.length === CELLS_PER_LINE) {
+                        gridData.push(currentLineTokens);
+                        currentLineTokens = [];
+                        globalIndex++;
+                    }
+                }
+                if (currentLineTokens.length > 0 || lineTokens.length === 0) {
+                    while (currentLineTokens.length < CELLS_PER_LINE) {
+                        currentLineTokens.push({ char: '', color: null, sourceIndex: globalIndex });
+                        globalIndex++;
+                    }
+                    gridData.push(currentLineTokens);
+                    globalIndex++;
+                }
+            }
+
+            const totalPages = Math.ceil(gridData.length / MAX_LINES) || 1;
+
+            for (let p = 0; p < totalPages; p++) {
+                const pageData = gridData.slice(p * MAX_LINES, (p + 1) * MAX_LINES);
+                while (pageData.length < MAX_LINES) {
+                    const emptyLine = [];
+                    for(let i=0; i<CELLS_PER_LINE; i++) {
+                        emptyLine.push({ char: '', color: null, sourceIndex: globalIndex });
+                        globalIndex++;
+                    }
+                    pageData.push(emptyLine);
+                    globalIndex++;
+                }
+
+                const paperDiv = document.createElement('div');
+                paperDiv.className = 'a4-paper a4-landscape';
+                paperDiv.style.padding = `${PADDING_TOP}mm ${PADDING_LR}mm ${PADDING_BOTTOM}mm ${PADDING_LR}mm`;
+
+                const genkoContainer = document.createElement('div');
+                genkoContainer.className = 'genko-container';
+
+                const header = document.createElement('div');
+                header.className = 'genko-header';
+                header.innerHTML = `
+                    <div class="header-cell header-cell-title">題名</div>
+                    <div class="header-cell header-cell-name">名前</div>
+                `;
+                genkoContainer.appendChild(header);
+
+                const gridWrapper = document.createElement('div');
+                gridWrapper.className = 'genko-grid-wrapper';
+                const centerLine = document.createElement('div');
+                centerLine.className = 'genko-center-line';
+                gridWrapper.appendChild(centerLine);
+
+                const gridDiv = document.createElement('div');
+                gridDiv.className = 'genko-grid';
+                gridDiv.style.gridTemplateColumns = `repeat(${MAX_LINES}, ${cellSizeMM}mm)`;
+                gridDiv.style.gridTemplateRows = `repeat(${CELLS_PER_LINE}, ${cellSizeMM}mm)`;
+                gridDiv.style.fontSize = `${fontSizePx}px`;
+
+                for (let lineIndex = 0; lineIndex < MAX_LINES; lineIndex++) {
+                    const lineData = pageData[lineIndex];
+                    for (let charIndex = 0; charIndex < CELLS_PER_LINE; charIndex++) {
+                        const token = lineData[charIndex];
+                        const cellDiv = createCell(token, true);
+                        cellDiv.dataset.logicalLine = p * MAX_LINES + lineIndex;
+                        cellDiv.dataset.logicalChar = charIndex;
+                        if (charIndex === 0) cellDiv.classList.add('col-border-left');
+                        if (charIndex === CELLS_PER_LINE - 1) cellDiv.classList.add('col-border-right');
+                        cellDiv.style.gridColumn = MAX_LINES - lineIndex;
+                        cellDiv.style.gridRow = charIndex + 1;
+                        gridDiv.appendChild(cellDiv);
+                    }
+                }
+                gridWrapper.appendChild(gridDiv);
+                genkoContainer.appendChild(gridWrapper);
+                paperDiv.appendChild(genkoContainer);
+                elements.scaleWrapper.appendChild(paperDiv);
+            }
+            setTimeout(adjustScale, 10);
+        }
+
+        function renderEnglish4Line(parsedLines, fontRatio) {
+            const PAD_H = 12, PAD_V = 15;
+            const HEADER_H_MM = 18;
+            const ROW_H_MM = 12;
+            const ROW_GAP_MM = 4;
+            const AVAIL_H = 297 - PAD_H * 2 - HEADER_H_MM;
+            const ROWS = Math.max(1, Math.floor((AVAIL_H + ROW_GAP_MM) / (ROW_H_MM + ROW_GAP_MM)));
+
+            document.getElementById('printPageStyle').textContent =
+                '@media print { @page { size: A4 portrait; margin: 0; } }';
+
+            // 入力欄の各行を1ノート行に対応させる
+            const lineTexts = parsedLines.map(tokens => tokens.map(t => t.char).join(''));
+
+            const buildPage = (startIdx) => {
+                const paperDiv = document.createElement('div');
+                paperDiv.className = 'a4-paper';
+                paperDiv.style.padding = `${PAD_H}mm ${PAD_V}mm`;
+                paperDiv.style.justifyContent = 'flex-start';
+                paperDiv.style.alignItems = 'stretch';
+
+                const includeHeader = elements.showHeader.checked;
+                if (includeHeader) {
+                    const header = document.createElement('div');
+                    header.className = 'notebook-header';
+                    header.style.height = `${HEADER_H_MM}mm`;
+                    header.style.marginBottom = '4mm';
+                    header.innerHTML = `
+                        <div class="header-item header-date"><span class="header-label">Date</span><div class="header-line" style="flex-grow:1;"></div></div>
+                        <div class="header-item header-title"><span class="header-label">Title</span><div class="header-line" style="flex-grow:1;"></div></div>
+                        <div class="header-item header-name"><span class="header-label">Name</span><div class="header-line" style="flex-grow:1;"></div></div>
+                    `;
+                    paperDiv.appendChild(header);
+                }
+
+                const grid = document.createElement('div');
+                grid.className = 'english-grid';
+
+                const baseFontMM = ROW_H_MM * 0.93 * fontRatio;
+                const baseFontPx = baseFontMM * 3.7795;
+                const padBottomMM = Math.max(0, (ROW_H_MM / 3) - baseFontMM * 0.20);
+
+                for (let r = 0; r < ROWS; r++) {
+                    const row = document.createElement('div');
+                    row.className = 'english-row';
+                    row.style.height = `${ROW_H_MM}mm`;
+                    row.style.marginBottom = (r === ROWS - 1) ? '0' : `${ROW_GAP_MM}mm`;
+                    for (let i = 1; i <= 4; i++) {
+                        const ln = document.createElement('div');
+                        ln.className = `eng-line eng-line-${i}`;
+                        row.appendChild(ln);
+                    }
+                    const text = document.createElement('div');
+                    text.className = 'english-text';
+                    text.contentEditable = 'true';
+                    text.spellcheck = false;
+                    text.style.fontSize = `${baseFontPx}px`;
+                    text.style.paddingBottom = `${padBottomMM}mm`;
+                    const globalRow = startIdx + r;
+                    text.dataset.englishRow = globalRow;
+                    if (lineTexts[globalRow] != null) {
+                        text.textContent = lineTexts[globalRow];
+                    }
+                    text.addEventListener('input', () => {
+                        syncEnglishRowsToInput();
+                    });
+                    text.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const all = Array.from(document.querySelectorAll('.english-text'));
+                            const idx = all.indexOf(text);
+                            if (all[idx + 1]) all[idx + 1].focus();
+                        }
+                    });
+                    row.appendChild(text);
+                    grid.appendChild(row);
+                }
+                paperDiv.appendChild(grid);
+                elements.scaleWrapper.appendChild(paperDiv);
+            };
+
+            const totalRowsNeeded = Math.max(ROWS, lineTexts.length || 1);
+            const pages = Math.max(1, Math.ceil(totalRowsNeeded / ROWS));
+            for (let p = 0; p < pages; p++) buildPage(p * ROWS);
+
+            setTimeout(adjustScale, 10);
+        }
+
+        function syncEnglishRowsToInput() {
+            const texts = Array.from(document.querySelectorAll('.english-text'));
+            // 末尾の空行はトリム
+            let last = texts.length - 1;
+            while (last >= 0 && !texts[last].textContent) last--;
+            const lines = texts.slice(0, last + 1).map(el => el.textContent || '');
+            elements.input.innerText = lines.join('\n');
+            saveState();
+        }
+
+        function renderMath22(parsedLines, fontRatio) {
+            const CELL_MM = 15;
+            const PAD_H = 10, PAD_V = 10;
+            const HEADER_H_MM = 10;
+
+            const AVAIL_W = 210 - PAD_V * 2;
+            const AVAIL_H = 297 - PAD_H * 2 - HEADER_H_MM - 2;
+
+            const COLS = Math.floor(AVAIL_W / CELL_MM);
+            const ROWS = Math.floor(AVAIL_H / CELL_MM);
+            const gridWidthMM = COLS * CELL_MM;
+            const sidePadMM = (AVAIL_W - gridWidthMM) / 2 + PAD_V;
+
+            document.getElementById('printPageStyle').textContent =
+                '@media print { @page { size: A4 portrait; margin: 0; } }';
+
+            const gridData = [];
+            let globalIndex = 0;
+            for (const lineTokens of parsedLines) {
+                let cur = [];
+                for (const token of lineTokens) {
+                    cur.push(token);
+                    globalIndex = Math.max(globalIndex, token.sourceIndex + 1);
+                    if (cur.length === COLS) { gridData.push(cur); cur = []; globalIndex++; }
+                }
+                while (cur.length < COLS) {
+                    cur.push({ char: '', color: null, sourceIndex: globalIndex });
+                    globalIndex++;
+                }
+                gridData.push(cur);
+                globalIndex++;
+            }
+
+            const fontSize = CELL_MM * 3.7795 * 0.7 * fontRatio;
+            const totalPages = Math.ceil(gridData.length / ROWS) || 1;
+
+            for (let p = 0; p < totalPages; p++) {
+                const pageData = gridData.slice(p * ROWS, (p + 1) * ROWS);
+
+                const paperDiv = document.createElement('div');
+                paperDiv.className = 'a4-paper';
+                paperDiv.style.padding = `${PAD_H}mm ${sidePadMM}mm`;
+                paperDiv.style.justifyContent = 'flex-start';
+                paperDiv.style.alignItems = 'flex-start';
+
+                const container = document.createElement('div');
+                container.style.width = '100%';
+                container.style.display = 'flex';
+                container.style.flexDirection = 'column';
+
+                const topHeader = document.createElement('div');
+                topHeader.className = 'number-practice-top-header';
+                topHeader.style.height = `${HEADER_H_MM}mm`;
+                topHeader.style.marginBottom = '2mm';
+                topHeader.innerHTML = `
+                    <div class="number-practice-name-line"></div>
+                    <div class="number-practice-date-area">
+                        <div class="number-practice-date-item"><span>月</span><span class="number-practice-date-line" style="width:10mm;"></span></div>
+                        <div class="number-practice-date-item"><span>日</span><span class="number-practice-date-line" style="width:10mm;"></span></div>
+                        <div class="number-practice-date-item"><span>曜日（</span><span class="number-practice-date-line" style="width:14mm;"></span><span>）</span></div>
+                    </div>
+                `;
+                container.appendChild(topHeader);
+
+                const gridDiv = document.createElement('div');
+                gridDiv.style.display = 'grid';
+                gridDiv.style.gridTemplateColumns = `repeat(${COLS}, ${CELL_MM}mm)`;
+                gridDiv.style.gridTemplateRows = `repeat(${ROWS}, ${CELL_MM}mm)`;
+
+                for (let row = 0; row < ROWS; row++) {
+                    const lineData = pageData[row] || [];
+                    for (let col = 0; col < COLS; col++) {
+                        const token = lineData[col] || { char: '', color: null, sourceIndex: globalIndex++ };
+                        const cellDiv = createCell(token, false, 'math22-cell');
+                        cellDiv.dataset.logicalLine = p * ROWS + row;
+                        cellDiv.dataset.logicalChar = col;
+                        cellDiv.style.border = '1px solid #7dd3fc';
+                        cellDiv.style.boxSizing = 'border-box';
+                        cellDiv.style.height = `${CELL_MM}mm`;
+                        if (token.char) {
+                            const span = cellDiv.querySelector('.cell-content');
+                            if (span) span.style.fontSize = `${fontSize}px`;
+                        }
+                        gridDiv.appendChild(cellDiv);
+                    }
+                }
+
+                container.appendChild(gridDiv);
+                paperDiv.appendChild(container);
+                elements.scaleWrapper.appendChild(paperDiv);
+            }
+            setTimeout(adjustScale, 10);
+        }
+
+        function renderMath17(parsedLines, fontRatio) {
+            const COLS = 12;
+            const HEADER_LABELS = ['1','2','3','4','5','6','7','8','9','10','+','−'];
+
+            const PAD_H = 10, PAD_V = 10;
+            const HEADER_H_MM = 10;
+            const AVAIL_W = 210 - PAD_V * 2;
+            const AVAIL_H = 297 - PAD_H * 2 - HEADER_H_MM;
+
+            const cellMM = Math.floor(AVAIL_W / COLS * 10) / 10;
+            const cellPx = cellMM * 3.7795;
+            const ROWS = Math.floor(AVAIL_H / cellMM);
+
+            document.getElementById('printPageStyle').textContent =
+                '@media print { @page { size: A4 portrait; margin: 0; } }';
+
+            const gridData = [];
+            let globalIndex = 0;
+            for (const lineTokens of parsedLines) {
+                let cur = [];
+                for (const token of lineTokens) {
+                    cur.push(token);
+                    globalIndex = Math.max(globalIndex, token.sourceIndex + 1);
+                    if (cur.length === COLS) { gridData.push(cur); cur = []; globalIndex++; }
+                }
+                while (cur.length < COLS) {
+                    cur.push({ char: '', color: null, sourceIndex: globalIndex });
+                    globalIndex++;
+                }
+                gridData.push(cur);
+                globalIndex++;
+            }
+
+            const headerFontSize = cellPx * 0.65;
+            const practiceFontSize = cellPx * fontRatio;
+            const PRACTICE_ROWS = ROWS - 1;
+            const totalPages = Math.ceil(gridData.length / PRACTICE_ROWS) || 1;
+
+            for (let p = 0; p < totalPages; p++) {
+                const pageData = gridData.slice(p * PRACTICE_ROWS, (p + 1) * PRACTICE_ROWS);
+
+                const paperDiv = document.createElement('div');
+                paperDiv.className = 'a4-paper';
+                paperDiv.style.padding = `${PAD_H}mm ${PAD_V}mm`;
+                paperDiv.style.justifyContent = 'flex-start';
+                paperDiv.style.alignItems = 'flex-start';
+
+                const container = document.createElement('div');
+                container.style.width = '100%';
+                container.style.display = 'flex';
+                container.style.flexDirection = 'column';
+
+                const topHeader = document.createElement('div');
+                topHeader.className = 'number-practice-top-header';
+                topHeader.style.height = `${HEADER_H_MM}mm`;
+                topHeader.style.marginBottom = '2mm';
+                topHeader.innerHTML = `
+                    <div class="number-practice-name-line"></div>
+                    <div class="number-practice-date-area">
+                        <div class="number-practice-date-item"><span>がつ</span><span class="number-practice-date-line" style="width:12mm;"></span></div>
+                        <div class="number-practice-date-item"><span>にち</span><span class="number-practice-date-line" style="width:12mm;"></span></div>
+                        <div class="number-practice-date-item"><span>ようび（</span><span class="number-practice-date-line" style="width:16mm;"></span><span>）</span></div>
+                    </div>
+                `;
+                container.appendChild(topHeader);
+
+                const gridDiv = document.createElement('div');
+                gridDiv.className = 'number-practice-grid';
+                gridDiv.style.gridTemplateColumns = `repeat(${COLS}, ${cellMM}mm)`;
+                gridDiv.style.gridTemplateRows = `repeat(${ROWS}, ${cellMM}mm)`;
+
+                for (let col = 0; col < COLS; col++) {
+                    const cellDiv = document.createElement('div');
+                    cellDiv.className = 'np-cell';
+                    const span = document.createElement('span');
+                    span.className = 'np-digit';
+                    span.style.fontSize = `${headerFontSize}px`;
+                    span.textContent = HEADER_LABELS[col];
+                    cellDiv.appendChild(span);
+                    gridDiv.appendChild(cellDiv);
+                }
+
+                for (let row = 0; row < PRACTICE_ROWS; row++) {
+                    const lineData = pageData[row] || [];
+                    for (let col = 0; col < COLS; col++) {
+                        const token = lineData[col] || { char: '', color: null, sourceIndex: globalIndex++ };
+                        const cellDiv = createCell(token, false, 'np-cell practice-cell');
+                        cellDiv.dataset.logicalLine = p * PRACTICE_ROWS + row;
+                        cellDiv.dataset.logicalChar = col;
+                        if (token.char) {
+                            const span = cellDiv.querySelector('.cell-content');
+                            if (span) {
+                                span.style.fontSize = `${practiceFontSize}px`;
+                                span.style.fontFamily = 'var(--font-kyokasho)';
+                                span.style.zIndex = '1';
+                            }
+                        }
+                        gridDiv.appendChild(cellDiv);
+                    }
+                }
+
+                container.appendChild(gridDiv);
+                paperDiv.appendChild(container);
+                elements.scaleWrapper.appendChild(paperDiv);
+            }
+            setTimeout(adjustScale, 10);
+        }
+
+        function renderNumberPractice(parsedLines, fontRatio) {
+            const COLS = 10;
+            const PRACTICE_ROWS = 8;
+            const TOTAL_ROWS = PRACTICE_ROWS + 1;
+
+            const PADDING_H_MM = 8;
+            const PADDING_V_MM = 10;
+            const HEADER_H_MM = 12;
+            const AVAIL_W_MM = 297 - PADDING_V_MM * 2;
+            const AVAIL_H_MM = 210 - PADDING_H_MM * 2 - HEADER_H_MM;
+
+            const cellHMM = Math.floor(AVAIL_H_MM / TOTAL_ROWS * 10) / 10;
+            const cellWMM = Math.min(Math.floor(AVAIL_W_MM / COLS * 10) / 10, Math.floor(cellHMM * 1.3 * 10) / 10);
+            const cellHPx = cellHMM * 3.7795;
+
+            document.getElementById('printPageStyle').textContent =
+                '@media print { @page { size: A4 landscape; margin: 0; } }';
+
+            const gridData = [];
+            let globalIndex = 0;
+            for (const lineTokens of parsedLines) {
+                let cur = [];
+                for (const token of lineTokens) {
+                    cur.push(token);
+                    globalIndex = Math.max(globalIndex, token.sourceIndex + 1);
+                    if (cur.length === COLS) { gridData.push(cur); cur = []; globalIndex++; }
+                }
+                while (cur.length < COLS) {
+                    cur.push({ char: '', color: null, sourceIndex: globalIndex });
+                    globalIndex++;
+                }
+                gridData.push(cur);
+                globalIndex++;
+            }
+
+            const practiceFontSize = cellHPx * fontRatio;
+            const totalPages = Math.ceil(gridData.length / PRACTICE_ROWS) || 1;
+
+            for (let p = 0; p < totalPages; p++) {
+                const pageData = gridData.slice(p * PRACTICE_ROWS, (p + 1) * PRACTICE_ROWS);
+
+                const paperDiv = document.createElement('div');
+                paperDiv.className = 'a4-paper a4-landscape';
+                paperDiv.style.padding = `${PADDING_H_MM}mm ${PADDING_V_MM}mm`;
+                paperDiv.style.justifyContent = 'flex-start';
+                paperDiv.style.alignItems = 'flex-start';
+
+                const container = document.createElement('div');
+                container.className = 'number-practice-container';
+
+                const topHeader = document.createElement('div');
+                topHeader.className = 'number-practice-top-header';
+                topHeader.style.height = `${HEADER_H_MM}mm`;
+                topHeader.innerHTML = `
+                    <div class="number-practice-name-line"></div>
+                    <div class="number-practice-date-area">
+                        <div class="number-practice-date-item"><span>がつ</span><span class="number-practice-date-line" style="width:14mm;"></span></div>
+                        <div class="number-practice-date-item"><span>にち</span><span class="number-practice-date-line" style="width:14mm;"></span></div>
+                        <div class="number-practice-date-item"><span>ようび（</span><span class="number-practice-date-line" style="width:18mm;"></span><span>）</span></div>
+                    </div>
+                `;
+                container.appendChild(topHeader);
+
+                const gridDiv = document.createElement('div');
+                gridDiv.className = 'number-practice-grid';
+                gridDiv.style.gridTemplateColumns = `repeat(${COLS}, ${cellWMM}mm)`;
+                gridDiv.style.gridTemplateRows = `repeat(${TOTAL_ROWS}, ${cellHMM}mm)`;
+
+                for (let col = 0; col < COLS; col++) {
+                    const num = (col + 1).toString();
+                    const cellDiv = document.createElement('div');
+                    cellDiv.className = 'np-cell';
+                    const digitSpan = document.createElement('span');
+                    digitSpan.className = 'np-digit';
+                    digitSpan.style.fontSize = `${cellHPx * 0.72}px`;
+                    digitSpan.textContent = num;
+                    cellDiv.appendChild(digitSpan);
+                    gridDiv.appendChild(cellDiv);
+                }
+
+                for (let row = 0; row < PRACTICE_ROWS; row++) {
+                    const lineData = pageData[row] || [];
+                    for (let col = 0; col < COLS; col++) {
+                        const token = lineData[col] || { char: '', color: null, sourceIndex: globalIndex++ };
+                        const cellDiv = createCell(token, false, 'np-cell practice-cell');
+                        cellDiv.dataset.logicalLine = p * PRACTICE_ROWS + row;
+                        cellDiv.dataset.logicalChar = col;
+                        if (token.char) {
+                            const span = cellDiv.querySelector('.cell-content');
+                            if (span) {
+                                span.style.fontSize = `${practiceFontSize}px`;
+                                span.style.fontFamily = 'var(--font-kyokasho)';
+                                span.style.zIndex = '1';
+                            }
+                        }
+                        gridDiv.appendChild(cellDiv);
+                    }
+                }
+
+                container.appendChild(gridDiv);
+                paperDiv.appendChild(container);
+                elements.scaleWrapper.appendChild(paperDiv);
+            }
+            setTimeout(adjustScale, 10);
+        }
+
+        const PUNCTUATION_CHARS = ['、', '。', '，', '．', ',', '.', '！', '？', '!', '?'];
+
+        // 縦書き時に括弧類を縦書き用Unicode文字に変換するマップ
+        const VERTICAL_BRACKET_MAP = {
+            '「': '﹁',
+            '」': '﹂',
+            '『': '﹃',
+            '』': '﹄',
+            '（': '︵',
+            '）': '︶',
+            '〔': '︗',
+            '〕': '︘',
+            '【': '︻',
+            '】': '︼',
+            '〈': '︿',
+            '〉': '﹀',
+            '《': '︽',
+            '》': '︾',
+            '｛': '︷',
+            '｝': '︸',
+            'ー': 'ー',
+            '〜': '〜',
+        };
+
+        // 色タグの定義
+        const COLOR_MAP = {
+            '赤': '#ef4444',
+            '青': '#3b82f6',
+            '黄': '#eab308',
+            '緑': '#22c55e',
+            '橙': '#f97316',
+        };
+
+        // ==== WYSIWYG エディタ解析ロジック ====
+        function rgbToHex(rgb) {
+            if (!rgb || rgb === 'rgba(0, 0, 0, 0)') return null;
+            const match = rgb.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+            if (!match) return null;
+            return "#" + (1 << 24 | parseInt(match[1]) << 16 | parseInt(match[2]) << 8 | parseInt(match[3])).toString(16).slice(1);
+        }
+
+        function getTokensFromEditor(editor) {
+            let tokens = [];
+            let sourceIndex = 0;
+
+            function traverse(node, currentColor, currentGroup) {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    let val = node.nodeValue;
+                    if (!val) return;
+                    for (let i = 0; i < val.length; i++) {
+                        if (val[i] === '\r' || val[i] === '\n') {
+                            if (val[i] === '\r' && val[i + 1] === '\n') i++;
+                            tokens.push({ char: '\n', color: null, isGrouped: false, sourceIndex: sourceIndex });
+                            sourceIndex++;
+                            continue;
+                        }
+                        let color = currentColor;
+                        if (color === '#000000' || String(color).match(/inherit|initial/)) color = null;
+                        tokens.push({ char: val[i], color: color, isGrouped: currentGroup, sourceIndex: sourceIndex });
+                        sourceIndex++;
+                    }
+                } else if (node.nodeType === Node.ELEMENT_NODE) {
+                    let color = currentColor;
+                    let group = currentGroup;
+                    
+                    const style = window.getComputedStyle(node);
+                    if (node.style && node.style.color) {
+                        const hex = rgbToHex(node.style.color) || rgbToHex(style.color);
+                        if (hex && hex !== '#000000') color = hex;
+                    }
+                    if (node.nodeName === 'FONT' && node.color) {
+                        color = rgbToHex(node.color) || node.color;
+                    }
+                    
+                    if (node.nodeName === 'U' || style.textDecorationLine === 'underline' || style.textDecoration.includes('underline')) {
+                        group = true;
+                    }
+
+                    const isBlock = style.display === 'block';
+                    if (node !== editor && isBlock) {
+                        if (tokens.length > 0 && tokens[tokens.length-1].char !== '\n') {
+                            tokens.push({ char: '\n', color: null, isGrouped: false, sourceIndex: sourceIndex });
+                            sourceIndex++;
+                        }
+                    }
+
+                    if (node.nodeName === 'BR') {
+                        tokens.push({ char: '\n', color: null, isGrouped: false, sourceIndex: sourceIndex });
+                        sourceIndex++;
+                    } else {
+                        for (let child of node.childNodes) {
+                            traverse(child, color, group);
+                        }
+                    }
+                }
+            }
+            traverse(editor, null, false);
+            
+            const finalLines = [];
+            let currentLine = [];
+            let i = 0;
+            while(i < tokens.length) {
+                if (tokens[i].char === '\n') {
+                    finalLines.push(currentLine);
+                    currentLine = [];
+                    i++;
+                    continue;
+                }
+                
+                if (tokens[i].isGrouped) {
+                    let str = tokens[i].char;
+                    let groupColor = tokens[i].color;
+                    let groupStartIdx = tokens[i].sourceIndex;
+                    i++;
+                    while (i < tokens.length && tokens[i].isGrouped && tokens[i].char !== '\n') {
+                        str += tokens[i].char;
+                        i++;
+                    }
+                    currentLine.push({ char: str, color: groupColor, isGrouped: true, sourceIndex: groupStartIdx });
+                } else {
+                    currentLine.push(tokens[i]);
+                    i++;
+                }
+            }
+            finalLines.push(currentLine);
+            return finalLines;
+        }
+
+        // ==== UI用エディタ操作 ====
+        function wrapSelectedText(colorHex) {
+            elements.input.focus();
+            document.execCommand('styleWithCSS', false, true);
+            document.execCommand('foreColor', false, colorHex);
+            renderNotebookWithOverlay();
+        }
+
+        function removeColorTags() {
+            elements.input.focus();
+            document.execCommand('removeFormat', false, null);
+            renderNotebookWithOverlay();
+        }
+
+        function toggleGroupText() {
+            elements.input.focus();
+            document.execCommand('styleWithCSS', false, true);
+            document.execCommand('underline', false, null);
+            renderNotebookWithOverlay();
+        }
+
+        function applyGroupedSpanStyle(span, text) {
+            let hankaku = text.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) {
+                return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+            });
+            hankaku = hankaku.replace(/　/g, ' ');
+            span.textContent = hankaku;
+            const len = hankaku.length;
+            if (len >= 2) {
+                let scale = 1;
+                if (len === 2) scale = 0.8;
+                else if (len === 3) scale = 0.55;
+                else scale = 1.8 / len;
+                span.style.display = 'inline-block';
+                span.style.whiteSpace = 'nowrap';
+                span.style.transform = `scaleX(${scale})`;
+                span.style.transformOrigin = 'center';
+            }
+        }
+
+        function processCellSync(cellDiv, token, newText, options = {}) {
+            const { openNext = false, focusNext = true } = options;
+            const zenText = toZenkaku(newText);
+            if (zenText === (token.char || '')) return;
+
+            elements.input.focus();
+            
+            if (token.char && token.char.length > 0 && token.sourceIndex >= 0) {
+                setCaretAtSourceIndex(token.sourceIndex);
+                for (let i = 0; i < token.char.length; i++) {
+                    document.execCommand('forwardDelete', false, null);
+                }
+            } else if (token.sourceIndex >= 0 && token.sourceIndex < getFlatTokens(elements.input).length) {
+                setCaretAtSourceIndex(token.sourceIndex);
+            } else {
+                let padding = '';
+                const currentLen = getFlatTokens(elements.input).length;
+                if (token.sourceIndex > currentLen) {
+                    for (let i = currentLen; i < token.sourceIndex; i++) {
+                        const cellExists = document.querySelector(`[data-source-index="${i}"]`);
+                        if (cellExists) {
+                            padding += '　';
+                        } else {
+                            padding += '\n';
+                        }
+                    }
+                }
+                
+                const sel = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(elements.input);
+                range.collapse(false);
+                sel.removeAllRanges();
+                sel.addRange(range);
+                
+                if (padding.length > 0) {
+                    document.execCommand('insertText', false, padding);
+                }
+            }
+            
+            if (zenText.length > 0) {
+                document.execCommand('insertText', false, zenText);
+            }
+            
+            renderNotebookWithOverlay();
+            
+            let nextIndex = (token.sourceIndex >= 0 ? token.sourceIndex : getFlatTokens(elements.input).length);
+            if (zenText.length > 0) {
+                nextIndex += zenText.length;
+            }
+            
+            setTimeout(() => {
+                const nextCell = document.querySelector(`[data-source-index="${nextIndex}"]`);
+                if (!nextCell || !focusNext) return;
+                nextCell.focus();
+                if (openNext && elements.directCellInput && elements.directCellInput.checked && nextCell._directToken) {
+                    openDirectCellEditor(nextCell, nextCell._directToken);
+                }
+            }, 0);
+        }
+
+        function getLiveCellToken(cellDiv, fallbackToken) {
+            const sourceIndex = Number.parseInt(cellDiv.dataset.sourceIndex, 10);
+            const liveText = cellDiv.textContent || '';
+            return {
+                ...fallbackToken,
+                char: liveText,
+                sourceIndex: Number.isFinite(sourceIndex) ? sourceIndex : fallbackToken.sourceIndex
+            };
+        }
+
+        function createCell(token, isVertical = false, className = 'cell') {
+            const cellDiv = document.createElement('div');
+            cellDiv.className = className;
+            cellDiv._directToken = token;
+            const directInputEnabled = !elements.directCellInput || elements.directCellInput.checked;
+            cellDiv.contentEditable = "false";
+            if (directInputEnabled) cellDiv.tabIndex = 0;
+            cellDiv.spellcheck = false;
+            cellDiv.title = directInputEnabled ? 'クリックしてこのマスに入力' : '';
+            if (directInputEnabled) {
+                cellDiv.classList.add('cursor-text');
+            }
+
+            if (token.sourceIndex >= 0) {
+                cellDiv.dataset.sourceIndex = token.sourceIndex;
+            }
+            if (token.char && token.char !== '') {
+                const span = document.createElement('span');
+                span.className = 'cell-content';
+                
+                if (token.isGrouped) {
+                    applyGroupedSpanStyle(span, token.char);
+                } else {
+                    let char = token.char;
+                    if (char.length === 1 && PUNCTUATION_CHARS.includes(char)) {
+                        if (isVertical) {
+                            span.classList.add('punctuation');
+                        } else {
+                            span.classList.add('punctuation-horizontal');
+                        }
+                    }
+                    span.textContent = char;
+                    if (isVertical && char.length === 1 && VERTICAL_BRACKET_MAP[char]) {
+                        span.style.display = 'inline-block';
+                        span.style.transform = 'rotate(90deg)';
+                    }
+                }
+                
+                if (token.color) span.style.color = token.color;
+                cellDiv.appendChild(span);
+            }
+
+            cellDiv.addEventListener('click', () => {
+                if (directInputEnabled) openDirectCellEditor(cellDiv, token);
+            });
+
+            cellDiv.addEventListener('keydown', (e) => {
+                if (!directInputEnabled) return;
+                // IME変換中のキー入力は無視する（未確定の1文字を確定扱いで
+                // 次のマスへ進めてしまい、変換を継続できなくなるのを防ぐ）
+                if (e.isComposing || e.keyCode === 229) return;
+
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const next = navigateCell(cellDiv, 'ArrowDown');
+                    if (next && next._directToken) openDirectCellEditor(next, next._directToken);
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const next = navigateCell(cellDiv, e.shiftKey ? 'ArrowLeft' : 'ArrowRight');
+                    if (next && next._directToken) openDirectCellEditor(next, next._directToken);
+                } else if (e.key === 'Backspace') {
+                    e.preventDefault();
+                    const liveToken = getLiveCellToken(cellDiv, token);
+                    if (liveToken.char) {
+                        processCellSync(cellDiv, liveToken, '', { openNext: false });
+                    } else if (liveToken.sourceIndex > 0) {
+                        const prevCell = document.querySelector(`[data-source-index="${liveToken.sourceIndex - 1}"]`);
+                        if (prevCell) {
+                            prevCell.focus();
+                        }
+                    }
+                } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    navigateCell(cellDiv, e.key);
+                } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    e.preventDefault();
+                    openDirectCellEditor(cellDiv, token, e.key);
+                }
+            });
+
+            return cellDiv;
+        }
+
+        function openDirectCellEditor(cellDiv, token, initialText = '') {
+            const existing = document.getElementById('direct-cell-editor');
+            if (existing) existing.remove();
+
+            const rect = cellDiv.getBoundingClientRect();
+            const input = document.createElement('textarea');
+            input.id = 'direct-cell-editor';
+            input.value = initialText;
+            input.rows = 1;
+            input.autocomplete = 'off';
+            input.autocapitalize = 'off';
+            input.spellcheck = false;
+            input.style.cssText = `
+                position: fixed;
+                left: ${rect.left}px;
+                top: ${rect.top}px;
+                width: ${rect.width}px;
+                height: ${rect.height}px;
+                z-index: 9999;
+                pointer-events: none;
+                padding: 0;
+                margin: 0;
+                border: 2px solid #3b82f6;
+                border-radius: 0;
+                outline: none;
+                resize: none;
+                overflow: hidden;
+                background: rgba(255,255,255,0.92);
+                color: #111827;
+                text-align: center;
+                font-family: ${window.getComputedStyle(cellDiv).fontFamily};
+                font-size: ${window.getComputedStyle(cellDiv).fontSize};
+                line-height: ${rect.height}px;
+            `;
+            document.body.appendChild(input);
+
+            let composing = false;
+            let committed = false;
+
+            const closeEditor = () => {
+                try {
+                    if (input.parentNode) input.parentNode.removeChild(input);
+                } catch (e) {}
+            };
+
+            const commit = (value) => {
+                if (committed) return;
+                committed = true;
+                closeEditor();
+                processCellSync(cellDiv, getLiveCellToken(cellDiv, token), value, { openNext: true });
+            };
+
+            input.addEventListener('compositionstart', () => {
+                composing = true;
+            });
+
+            input.addEventListener('compositionend', () => {
+                composing = false;
+                if (input.value) commit(input.value);
+            });
+
+            input.addEventListener('input', () => {
+                if (!composing && input.value) commit(input.value);
+            });
+
+            input.addEventListener('paste', (e) => {
+                e.preventDefault();
+                const text = (e.clipboardData || window.clipboardData).getData('text');
+                if (text) commit(text.replace(/\r\n?/g, '\n'));
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (input.value) commit(input.value);
+                    else {
+                        committed = true;
+                        closeEditor();
+                        const next = navigateCell(cellDiv, 'ArrowDown');
+                        if (next && next._directToken) openDirectCellEditor(next, next._directToken);
+                    }
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    if (input.value) commit(input.value);
+                    else {
+                        committed = true;
+                        closeEditor();
+                        const next = navigateCell(cellDiv, e.shiftKey ? 'ArrowLeft' : 'ArrowRight');
+                        if (next && next._directToken) openDirectCellEditor(next, next._directToken);
+                    }
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    committed = true;
+                    closeEditor();
+                } else if (e.key === 'Backspace' && !input.value) {
+                    e.preventDefault();
+                    committed = true;
+                    closeEditor();
+                    const liveToken = getLiveCellToken(cellDiv, token);
+                    if (liveToken.char) {
+                        processCellSync(cellDiv, liveToken, '', { openNext: false });
+                    } else if (liveToken.sourceIndex > 0) {
+                        const prevCell = document.querySelector(`[data-source-index="${liveToken.sourceIndex - 1}"]`);
+                        if (prevCell) prevCell.focus();
+                    }
+                } else if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key) && !input.value) {
+                    e.preventDefault();
+                    committed = true;
+                    closeEditor();
+                    const next = navigateCell(cellDiv, e.key);
+                    if (next && next._directToken) openDirectCellEditor(next, next._directToken);
+                }
+            });
+
+            input.addEventListener('blur', () => {
+                if (!committed) {
+                    const value = input.value;
+                    committed = true;
+                    closeEditor();
+                    if (value) processCellSync(cellDiv, getLiveCellToken(cellDiv, token), value);
+                }
+            });
+
+            input.focus();
+            if (initialText) commit(initialText);
+        }
+
+        document.addEventListener('pointerdown', (e) => {
+            const targetCell = e.target.closest?.('.cell, .np-cell, .math22-cell');
+            const existing = document.getElementById('direct-cell-editor');
+            if (!targetCell || !existing || existing.contains(e.target)) return;
+            if (!existing.value) {
+                try {
+                    if (existing.parentNode) existing.parentNode.removeChild(existing);
+                } catch (err) {}
+            }
+        }, true);
+
+        function navigateCell(currentCell, key) {
+            const rect = currentCell.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            
+            // ページ全体のセルを取得（テンプレートによらず共通）
+            const allCells = Array.from(document.querySelectorAll('.cell, .np-cell, .math22-cell'));
+            if (allCells.length === 0) return;
+
+            let bestCell = null;
+            let minDistance = Infinity;
+
+            const STEP = rect.width || 40; // 移動の目安
+
+            allCells.forEach(cell => {
+                if (cell === currentCell) return;
+                const r = cell.getBoundingClientRect();
+                const targetCx = r.left + r.width / 2;
+                const targetCy = r.top + r.height / 2;
+
+                const dx = targetCx - cx;
+                const dy = targetCy - cy;
+
+                let isDirectional = false;
+                if (key === 'ArrowRight' && dx > 5 && Math.abs(dy) < r.height) isDirectional = true;
+                if (key === 'ArrowLeft' && dx < -5 && Math.abs(dy) < r.height) isDirectional = true;
+                if (key === 'ArrowDown' && dy > 5 && Math.abs(dx) < r.width) isDirectional = true;
+                if (key === 'ArrowUp' && dy < -5 && Math.abs(dx) < r.width) isDirectional = true;
+
+                if (isDirectional) {
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        bestCell = cell;
+                    }
+                }
+            });
+
+            if (bestCell) {
+                bestCell.focus();
+            }
+            return bestCell;
+        }
+
+
+
+        function setCaretAtSourceIndex(index) {
+            const editor = elements.input;
+            editor.focus();
+            const sel = window.getSelection();
+            const range = document.createRange();
+            let currentOffset = 0;
+            let targetNode = null;
+            let targetOffset = 0;
+            let lastCharWasNewline = false;
+
+            function consumeEditorNewlineBeforeBlock(node) {
+                if (node === editor || node.nodeType !== Node.ELEMENT_NODE) return false;
+                const style = window.getComputedStyle(node);
+                if (style.display !== 'block' || currentOffset === 0 || lastCharWasNewline) return false;
+                if (currentOffset === index) {
+                    targetNode = node.parentNode;
+                    targetOffset = Array.from(node.parentNode.childNodes).indexOf(node);
+                    return true;
+                }
+                currentOffset++;
+                lastCharWasNewline = true;
+                return false;
+            }
+
+            function traverse(node) {
+                if (targetNode) return;
+                if (node.nodeType === Node.TEXT_NODE) {
+                    const len = node.nodeValue.length;
+                    if (currentOffset + len >= index) {
+                        targetNode = node;
+                        targetOffset = index - currentOffset;
+                    } else {
+                        currentOffset += len;
+                        if (len > 0) lastCharWasNewline = /[\r\n]$/.test(node.nodeValue);
+                    }
+                } else {
+                    if (consumeEditorNewlineBeforeBlock(node)) return;
+                    if (node.nodeName === 'BR') {
+                        if (currentOffset === index) {
+                            targetNode = node.parentNode;
+                            targetOffset = Array.from(node.parentNode.childNodes).indexOf(node);
+                        }
+                        currentOffset++;
+                        lastCharWasNewline = true;
+                    }
+                    for (let child of node.childNodes) traverse(child);
+                }
+            }
+            traverse(editor);
+            
+            if (targetNode) {
+                try {
+                    if (targetNode.nodeType === Node.TEXT_NODE) {
+                        range.setStart(targetNode, Math.min(targetOffset, targetNode.nodeValue.length));
+                    } else {
+                        range.setStart(targetNode, targetOffset);
+                    }
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                } catch(e) { console.error(e); }
+            }
+        }
+
+        function getFlatTokens(editor) {
+            const lines = getTokensFromEditor(editor);
+            const flat = [];
+            lines.forEach((line, lineIndex) => {
+                for (const t of line) flat.push(t);
+                if (lineIndex < lines.length - 1) {
+                    flat.push({ char: '\n', sourceIndex: -1 }); // 改行用
+                }
+            });
+            return flat;
+        }
+
+        function adjustScale() {
+            if (window.matchMedia('print').matches) {
+                elements.scaleWrapper.style.transform = 'scale(1)';
+                elements.scaleWrapper.style.marginBottom = '0px';
+                return;
+            }
+            
+            // 実際のDOM高さを測るために一時的にスケールとマージンを解除
+            elements.scaleWrapper.style.transform = 'scale(1)';
+            elements.scaleWrapper.style.marginBottom = '0px';
+            
+            const wrapperWidth = elements.scaleWrapper.parentElement.clientWidth;
+            // 横向き(297mm)か縦向き(210mm)か
+            const tplId = elements.templateSelect.value;
+            const isLandscape = TEMPLATES[tplId]?.isGenko || TEMPLATES[tplId]?.isNumberPractice;
+            const paperWidth = (isLandscape ? 297 : 210) * 3.78;
+            
+            const padding = window.innerWidth < 768 ? 20 : 40;
+            if (wrapperWidth < paperWidth + padding) {
+                const scale = (wrapperWidth - padding) / paperWidth;
+                
+                // 本来の（スケール前の）高さを取得
+                const unscaledHeight = elements.scaleWrapper.offsetHeight;
+                
+                elements.scaleWrapper.style.transform = `scale(${scale})`;
+                
+                // スケール後の余白を削減（ネガティブマージンで下部を詰める）
+                const marginDiff = unscaledHeight * (1 - scale);
+                elements.scaleWrapper.style.marginBottom = `-${marginDiff}px`;
+            } else {
+                elements.scaleWrapper.style.transform = 'scale(1)';
+                elements.scaleWrapper.style.marginBottom = '0px';
+            }
+        }
+
+        async function downloadPNG() {
+            const papers = document.querySelectorAll('.a4-paper');
+            if (papers.length === 0) return;
+
+            // Transformを一時的に解除して等倍でキャプチャする
+            const originalTransform = elements.scaleWrapper.style.transform;
+            const originalMargin = elements.scaleWrapper.style.marginBottom;
+            elements.scaleWrapper.style.transform = 'scale(1)';
+            elements.scaleWrapper.style.marginBottom = '0px';
+
+            try {
+                // 最初のページをキャプチャ（複数ページの場合は最初の1枚のみ）
+                const canvas = await html2canvas(papers[0], {
+                    scale: 2, // 高解像度でキャプチャ
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+
+                // aタグを使ってダウンロード
+                const link = document.createElement('a');
+                link.download = 'notebook-sample.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } catch (err) {
+                console.error('画像保存エラー:', err);
+                alert('画像の保存に失敗しました。');
+            } finally {
+                // Transformを元に戻す
+                elements.scaleWrapper.style.transform = originalTransform;
+                elements.scaleWrapper.style.marginBottom = originalMargin;
+                adjustScale();
+            }
+        }
+
+        // ===== 手書きモード =====
+        const drawing = {
+            active: false,
+            tool: 'free',
+            stampType: 'maru',
+            color: '#1e3a8a',
+            width: 3,
+            textSize: 32,
+            isDrawing: false,
+            startX: 0,
+            startY: 0,
+            currentPath: null,
+            previewLine: null,
+            // 選択/移動
+            selectedEl: null,
+            selectionRect: null,
+            dragOffsetX: 0,
+            dragOffsetY: 0,
+        };
+
+        // Undoスタック: SVGごとに削除/追加した要素の履歴を管理
+        const undoStack = [];
+
+        function pushUndo(action) {
+            undoStack.push(action);
+            // スタックが多くなりすぎないよう上限を設定
+            if (undoStack.length > 50) undoStack.shift();
+        }
+
+        function undoDrawing() {
+            if (undoStack.length === 0) return;
+            const action = undoStack.pop();
+            if (action.type === 'add') {
+                // 追加した要素を削除
+                action.el.remove();
+            } else if (action.type === 'remove') {
+                // 削除した要素を復元
+                action.svg.appendChild(action.el);
+            } else if (action.type === 'move') {
+                // 移動を元に戻す
+                action.el.setAttribute('transform', action.prevTransform || '');
+                action.el.setAttribute('data-tx', action.prevTx);
+                action.el.setAttribute('data-ty', action.prevTy);
+            }
+        }
+
+        function setDrawTool(tool) {
+            drawing.tool = tool;
+            // 選択解除
+            clearSelection();
+            document.querySelectorAll('.stamp-btn').forEach(b => {
+                b.classList.remove('ring-2', 'ring-purple-500', 'bg-purple-50');
+            });
+            document.querySelectorAll('.draw-tool-btn').forEach(b => {
+                b.classList.remove('border-purple-500', 'bg-purple-500', 'text-white');
+                b.classList.add('border-gray-300', 'text-gray-600', 'bg-white');
+            });
+            document.querySelectorAll(`.draw-tool-btn[data-tool="${tool}"]`).forEach(active => {
+                active.classList.remove('border-gray-300', 'text-gray-600', 'bg-white');
+                active.classList.add('border-purple-500', 'bg-purple-500', 'text-white');
+            });
+            // カーソル更新
+            const cursor = (tool === 'select' || tool === 'text') ? 'default' : 'crosshair';
+            document.querySelectorAll('.drawing-overlay').forEach(svg => {
+                svg.style.cursor = cursor;
+            });
+            // テキストサイズ行の表示切替
+            document.getElementById('textSizeRow').classList.toggle('hidden', tool !== 'text');
+        }
+
+        function setStamp(type) {
+            drawing.stampType = type;
+            setDrawTool('stamp');
+            document.querySelectorAll('.stamp-btn').forEach(b => {
+                b.classList.remove('ring-2', 'ring-purple-500', 'bg-purple-50');
+            });
+            const labels = {
+                maru: ['丸'],
+                hanamaru: ['花丸'],
+                check: ['チェック', '✓'],
+                arrow: ['矢印', '→'],
+                good: ['がんばったね']
+            };
+            document.querySelectorAll('.stamp-btn').forEach(b => {
+                if ((labels[type] || []).includes(b.textContent.trim())) {
+                    b.classList.add('ring-2', 'ring-purple-500', 'bg-purple-50');
+                }
+            });
+        }
+
+        function setDrawColor(color, e) {
+            drawing.color = color;
+            document.querySelectorAll('#drawingTools .w-6, .draw-color-btn').forEach(b => {
+                b.style.borderColor = '';
+                b.classList.remove('border-gray-800');
+                b.classList.add('border-gray-300');
+            });
+            const target = e?.currentTarget || window.event?.currentTarget;
+            if (target) target.style.borderColor = '#1e3a8a';
+        }
+
+        function syncStrokeWidth(value) {
+            drawing.width = parseInt(value);
+            document.getElementById('strokeWidth').value = value;
+            document.getElementById('strokeWidthDisplay').textContent = value;
+            const toolbarWidth = document.getElementById('toolbarStrokeWidth');
+            if (toolbarWidth) toolbarWidth.value = value;
+        }
+
+        document.getElementById('strokeWidth').addEventListener('input', e => syncStrokeWidth(e.target.value));
+
+        document.getElementById('drawingMode').addEventListener('change', e => {
+            drawing.active = e.target.checked;
+            document.getElementById('drawingTools').classList.toggle('hidden', !drawing.active);
+            document.getElementById('floatingDrawingToolbar').classList.toggle('hidden', !drawing.active);
+            // SVGオーバーレイのpointer-eventsを切り替え
+            document.querySelectorAll('.drawing-overlay').forEach(svg => {
+                svg.style.pointerEvents = drawing.active ? 'all' : 'none';
+                svg.style.cursor = drawing.active && drawing.tool !== 'select' && drawing.tool !== 'text' ? 'crosshair' : 'default';
+            });
+        });
+
+        function getScaledPos(svg, e) {
+            const rect = svg.getBoundingClientRect();
+            const scaleX = svg.viewBox.baseVal.width / rect.width;
+            const scaleY = svg.viewBox.baseVal.height / rect.height;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY,
+            };
+        }
+
+        function attachDrawingEvents(svg) {
+            svg.style.pointerEvents = drawing.active ? 'all' : 'none';
+            svg.style.cursor = drawing.active ? 'crosshair' : 'default';
+
+            const onStart = (e) => {
+                if (!drawing.active) return;
+                e.preventDefault();
+                drawing.isDrawing = true;
+                const pos = getScaledPos(svg, e);
+                drawing.startX = pos.x;
+                drawing.startY = pos.y;
+
+                if (drawing.tool === 'select') {
+                    // クリックした要素をSVGの直接子まで遡って取得
+                    const hit = document.elementFromPoint(
+                        e.touches ? e.touches[0].clientX : e.clientX,
+                        e.touches ? e.touches[0].clientY : e.clientY
+                    );
+                    let el = hit;
+                    while (el && el.parentElement !== svg) el = el.parentElement;
+                    const target = (el && el !== svg && !el.classList.contains('sel-highlight')) ? el : null;
+
+                    // 前の選択を解除
+                    clearSelection();
+
+                    if (target && target !== svg) {
+                        drawing.selectedEl = target;
+                        showSelectionHighlight(svg, target);
+                        document.getElementById('deleteSelected').classList.remove('hidden');
+
+                        // ドラッグオフセット計算（transform translate考慮）
+                        const tx = parseFloat(target.getAttribute('data-tx') || 0);
+                        const ty = parseFloat(target.getAttribute('data-ty') || 0);
+                        drawing.dragOffsetX = pos.x - tx;
+                        drawing.dragOffsetY = pos.y - ty;
+                    } else {
+                        document.getElementById('deleteSelected').classList.add('hidden');
+                    }
+                    return;
+                }
+
+                if (drawing.tool === 'text') {
+                    drawing.isDrawing = false;
+                    showTextInput(svg, pos, e);
+                    return;
+                }
+
+                if (drawing.tool === 'stamp') {
+                    drawing.isDrawing = false;
+                    const stamp = createStamp(svg, pos, drawing.stampType);
+                    if (stamp) {
+                        svg.appendChild(stamp);
+                        pushUndo({ type: 'add', el: stamp });
+                    }
+                    return;
+                }
+
+                if (drawing.tool === 'free') {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('stroke', drawing.color);
+                    path.setAttribute('stroke-width', drawing.width);
+                    path.setAttribute('fill', 'none');
+                    path.setAttribute('stroke-linecap', 'round');
+                    path.setAttribute('stroke-linejoin', 'round');
+                    path.setAttribute('d', `M ${pos.x} ${pos.y}`);
+                    svg.appendChild(path);
+                    drawing.currentPath = path;
+                    // Undo用に記録（onEndで確定）
+                    drawing._pendingUndo = { type: 'add', el: path };
+                } else if (drawing.tool === 'eraser') {
+                    // 消しゴム：白パスではなく通過点の要素を直接削除する方式
+                    drawing.currentPath = { d: `M ${pos.x} ${pos.y}`, svg };
+                    drawing._erasedEls = [];
+                    // 開始点での当たり判定
+                    _eraserHitTest(svg, pos.x, pos.y);
+                } else if (drawing.tool === 'line') {
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('stroke', drawing.color);
+                    line.setAttribute('stroke-width', drawing.width);
+                    line.setAttribute('stroke-linecap', 'round');
+                    line.setAttribute('x1', pos.x); line.setAttribute('y1', pos.y);
+                    line.setAttribute('x2', pos.x); line.setAttribute('y2', pos.y);
+                    svg.appendChild(line);
+                    drawing.previewLine = line;
+                    drawing._pendingUndo = { type: 'add', el: line };
+                } else if (drawing.tool === 'circle') {
+                    const el = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+                    el.setAttribute('stroke', drawing.color);
+                    el.setAttribute('stroke-width', drawing.width);
+                    el.setAttribute('fill', 'none');
+                    el.setAttribute('cx', pos.x); el.setAttribute('cy', pos.y);
+                    el.setAttribute('rx', 0); el.setAttribute('ry', 0);
+                    svg.appendChild(el);
+                    drawing.previewLine = el;
+                    drawing._pendingUndo = { type: 'add', el };
+                } else if (drawing.tool === 'rect') {
+                    const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    el.setAttribute('stroke', drawing.color);
+                    el.setAttribute('stroke-width', drawing.width);
+                    el.setAttribute('fill', 'none');
+                    el.setAttribute('x', pos.x); el.setAttribute('y', pos.y);
+                    el.setAttribute('width', 0); el.setAttribute('height', 0);
+                    svg.appendChild(el);
+                    drawing.previewLine = el;
+                    drawing._pendingUndo = { type: 'add', el };
+                } else if (drawing.tool === 'triangle' || drawing.tool === 'star') {
+                    const el = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                    el.setAttribute('stroke', drawing.color);
+                    el.setAttribute('stroke-width', drawing.width);
+                    el.setAttribute('fill', 'none');
+                    el.setAttribute('stroke-linejoin', 'round');
+                    el.setAttribute('points', `${pos.x},${pos.y}`);
+                    svg.appendChild(el);
+                    drawing.previewLine = el;
+                    drawing._pendingUndo = { type: 'add', el };
+                }
+            };
+
+            const onMove = (e) => {
+                if (!drawing.active || !drawing.isDrawing) return;
+                e.preventDefault();
+                const pos = getScaledPos(svg, e);
+
+                // 選択ツール: 要素をドラッグ移動
+                if (drawing.tool === 'select') {
+                    if (!drawing.selectedEl) return;
+                    const newTx = pos.x - drawing.dragOffsetX;
+                    const newTy = pos.y - drawing.dragOffsetY;
+                    drawing.selectedEl.setAttribute('transform', `translate(${newTx},${newTy})`);
+                    drawing.selectedEl.setAttribute('data-tx', newTx);
+                    drawing.selectedEl.setAttribute('data-ty', newTy);
+                    updateSelectionHighlight(svg, drawing.selectedEl);
+                    return;
+                }
+
+                if (drawing.tool === 'free' && drawing.currentPath) {
+                    const d = drawing.currentPath.getAttribute('d');
+                    drawing.currentPath.setAttribute('d', d + ` L ${pos.x} ${pos.y}`);
+                } else if (drawing.tool === 'eraser') {
+                    // 消しゴム：通過点の要素をヒットテストして削除
+                    _eraserHitTest(svg, pos.x, pos.y);
+                } else if (drawing.tool === 'line' && drawing.previewLine) {
+                    drawing.previewLine.setAttribute('x2', pos.x);
+                    drawing.previewLine.setAttribute('y2', pos.y);
+                } else if (drawing.tool === 'circle' && drawing.previewLine) {
+                    const dx = pos.x - drawing.startX, dy = pos.y - drawing.startY;
+                    const r = Math.sqrt(dx*dx + dy*dy) / 2;
+                    const cx = (drawing.startX + pos.x) / 2, cy = (drawing.startY + pos.y) / 2;
+                    drawing.previewLine.setAttribute('cx', cx);
+                    drawing.previewLine.setAttribute('cy', cy);
+                    drawing.previewLine.setAttribute('rx', r);
+                    drawing.previewLine.setAttribute('ry', r);
+                } else if (drawing.tool === 'rect' && drawing.previewLine) {
+                    const x = Math.min(drawing.startX, pos.x), y = Math.min(drawing.startY, pos.y);
+                    const w = Math.abs(pos.x - drawing.startX), h = Math.abs(pos.y - drawing.startY);
+                    drawing.previewLine.setAttribute('x', x);
+                    drawing.previewLine.setAttribute('y', y);
+                    drawing.previewLine.setAttribute('width', w);
+                    drawing.previewLine.setAttribute('height', h);
+                } else if (drawing.tool === 'triangle' && drawing.previewLine) {
+                    const dx = pos.x - drawing.startX, dy = pos.y - drawing.startY;
+                    const r = Math.sqrt(dx*dx + dy*dy);
+                    const cx = drawing.startX, cy = drawing.startY;
+                    const p1 = `${cx},${cy - r}`;
+                    const p2 = `${cx - r * 0.866},${cy + r * 0.5}`;
+                    const p3 = `${cx + r * 0.866},${cy + r * 0.5}`;
+                    drawing.previewLine.setAttribute('points', `${p1} ${p2} ${p3}`);
+                } else if (drawing.tool === 'star' && drawing.previewLine) {
+                    const dx = pos.x - drawing.startX, dy = pos.y - drawing.startY;
+                    const outerR = Math.sqrt(dx*dx + dy*dy);
+                    const innerR = outerR * 0.4;
+                    const cx = drawing.startX, cy = drawing.startY;
+                    let pts = '';
+                    for (let i = 0; i < 10; i++) {
+                        const angle = (i * Math.PI / 5) - Math.PI / 2;
+                        const r2 = i % 2 === 0 ? outerR : innerR;
+                        pts += `${cx + r2 * Math.cos(angle)},${cy + r2 * Math.sin(angle)} `;
+                    }
+                    drawing.previewLine.setAttribute('points', pts.trim());
+                }
+            };
+
+            const onEnd = (e) => {
+                // 手書き/図形追加のUndoを確定登録
+                if (drawing._pendingUndo) {
+                    pushUndo(drawing._pendingUndo);
+                    drawing._pendingUndo = null;
+                }
+                // 消しゴムで削除した要素群をまとめてUndo登録
+                if (drawing.tool === 'eraser' && drawing._erasedEls && drawing._erasedEls.length > 0) {
+                    drawing._erasedEls.forEach(el => {
+                        pushUndo({ type: 'remove', el, svg });
+                    });
+                    drawing._erasedEls = null;
+                }
+                drawing.isDrawing = false;
+                drawing.currentPath = null;
+                drawing.previewLine = null;
+            };
+
+            svg.addEventListener('mousedown', onStart);
+            svg.addEventListener('mousemove', onMove);
+            svg.addEventListener('mouseup', onEnd);
+            svg.addEventListener('mouseleave', onEnd);
+            svg.addEventListener('touchstart', onStart, { passive: false });
+            svg.addEventListener('touchmove', onMove, { passive: false });
+            svg.addEventListener('touchend', onEnd);
+        }
+
+        // 消しゴムのヒットテスト: SVGビューポート座標で指定点付近の描画要素を削除
+        function _eraserHitTest(svg, x, y) {
+            const radius = drawing.width * 3;
+            const toDelete = [];
+            for (const child of Array.from(svg.children)) {
+                if (child.classList.contains('sel-highlight')) continue;
+                try {
+                    const bb = child.getBBox();
+                    const tx = parseFloat(child.getAttribute('data-tx') || 0);
+                    const ty = parseFloat(child.getAttribute('data-ty') || 0);
+                    const cx = bb.x + bb.width / 2 + tx;
+                    const cy = bb.y + bb.height / 2 + ty;
+                    // バウンディングボックスとの距離を簡易チェック
+                    const nearX = x >= bb.x + tx - radius && x <= bb.x + bb.width + tx + radius;
+                    const nearY = y >= bb.y + ty - radius && y <= bb.y + bb.height + ty + radius;
+                    if (nearX && nearY) {
+                        toDelete.push(child);
+                    }
+                } catch(e) {}
+            }
+            toDelete.forEach(el => {
+                el.remove();
+                if (!drawing._erasedEls) drawing._erasedEls = [];
+                drawing._erasedEls.push(el);
+            });
+        }
+
+        function getElementBBox(el) {
+            try { return el.getBBox(); } catch(e) { return null; }
+        }
+
+        function showSelectionHighlight(svg, el) {
+            removeSelectionHighlight(svg);
+            const bb = getElementBBox(el);
+            if (!bb) return;
+            const tx = parseFloat(el.getAttribute('data-tx') || 0);
+            const ty = parseFloat(el.getAttribute('data-ty') || 0);
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.classList.add('sel-highlight');
+            rect.setAttribute('x', bb.x + tx - 6);
+            rect.setAttribute('y', bb.y + ty - 6);
+            rect.setAttribute('width', bb.width + 12);
+            rect.setAttribute('height', bb.height + 12);
+            rect.setAttribute('fill', 'none');
+            rect.setAttribute('stroke', '#6366f1');
+            rect.setAttribute('stroke-width', '2');
+            rect.setAttribute('stroke-dasharray', '6,4');
+            rect.setAttribute('pointer-events', 'none');
+            svg.appendChild(rect);
+            drawing.selectionRect = rect;
+        }
+
+        function updateSelectionHighlight(svg, el) {
+            if (!drawing.selectionRect) return;
+            const bb = getElementBBox(el);
+            if (!bb) return;
+            const tx = parseFloat(el.getAttribute('data-tx') || 0);
+            const ty = parseFloat(el.getAttribute('data-ty') || 0);
+            drawing.selectionRect.setAttribute('x', bb.x + tx - 6);
+            drawing.selectionRect.setAttribute('y', bb.y + ty - 6);
+            drawing.selectionRect.setAttribute('width', bb.width + 12);
+            drawing.selectionRect.setAttribute('height', bb.height + 12);
+        }
+
+        function removeSelectionHighlight(svg) {
+            if (drawing.selectionRect) {
+                drawing.selectionRect.remove();
+                drawing.selectionRect = null;
+            }
+        }
+
+        function clearSelection() {
+            document.querySelectorAll('.drawing-overlay').forEach(s => removeSelectionHighlight(s));
+            drawing.selectedEl = null;
+            document.getElementById('deleteSelected').classList.add('hidden');
+        }
+
+        function deleteSelectedElement() {
+            if (!drawing.selectedEl) return;
+            const el = drawing.selectedEl;
+            const svg = el.closest('svg');
+            clearSelection();
+            el.remove();
+            pushUndo({ type: 'remove', el, svg });
+        }
+
+        function showTextInput(svg, pos, e) {
+            // 既存の入力欄を除去
+            const existing = document.getElementById('drawing-text-input');
+            if (existing) existing.remove();
+
+            // SVG座標→画面座標に変換
+            const rect = svg.getBoundingClientRect();
+            const scaleX = rect.width  / svg.viewBox.baseVal.width;
+            const scaleY = rect.height / svg.viewBox.baseVal.height;
+            const screenX = rect.left + pos.x * scaleX;
+            const screenY = rect.top  + pos.y * scaleY;
+
+            const textarea = document.createElement('textarea');
+            textarea.id = 'drawing-text-input';
+            textarea.placeholder = 'テキストを入力（Ctrl+Enterで確定、Escで取消）';
+            textarea.style.cssText = `
+                position: fixed;
+                left: ${screenX}px; top: ${screenY}px;
+                min-width: 120px; min-height: 36px;
+                padding: 4px 6px;
+                font-size: ${drawing.textSize * scaleX}px;
+                color: ${drawing.color};
+                font-family: sans-serif;
+                background: rgba(255,255,255,0.92);
+                border: 2px dashed #6366f1;
+                border-radius: 4px;
+                outline: none; resize: both;
+                z-index: 9999; line-height: 1.4;
+            `;
+            document.body.appendChild(textarea);
+            textarea.focus();
+
+            const commit = () => {
+                const value = textarea.value;
+                textarea.remove();
+                if (!value.trim()) return;
+
+                // SVG <g> にテキストを配置（移動対応のためグループ化）
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.setAttribute('data-tx', '0');
+                g.setAttribute('data-ty', '0');
+
+                const lines = value.split('\n');
+                const lineH = drawing.textSize * 1.4;
+                lines.forEach((line, i) => {
+                    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    t.setAttribute('x', pos.x);
+                    t.setAttribute('y', pos.y + i * lineH);
+                    t.setAttribute('fill', drawing.color);
+                    t.setAttribute('font-size', drawing.textSize);
+                    t.setAttribute('font-family', 'sans-serif');
+                    t.setAttribute('dominant-baseline', 'text-before-edge');
+                    t.textContent = line || ' ';
+                    g.appendChild(t);
+                });
+
+                svg.appendChild(g);
+            };
+
+            textarea.addEventListener('keydown', ev => {
+                if (ev.key === 'Escape') { textarea.remove(); return; }
+                if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') { ev.preventDefault(); commit(); }
+            });
+            textarea.addEventListener('blur', commit);
+        }
+
+        function addSvgText(parent, text, x, y, options = {}) {
+            const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            t.setAttribute('x', x);
+            t.setAttribute('y', y);
+            t.setAttribute('fill', options.fill || drawing.color);
+            t.setAttribute('font-size', options.size || 28);
+            t.setAttribute('font-family', options.family || 'sans-serif');
+            t.setAttribute('font-weight', options.weight || 'bold');
+            t.setAttribute('text-anchor', options.anchor || 'middle');
+            t.setAttribute('dominant-baseline', options.baseline || 'middle');
+            if (options.rotate) t.setAttribute('transform', `rotate(${options.rotate} ${x} ${y})`);
+            t.textContent = text;
+            parent.appendChild(t);
+            return t;
+        }
+
+        function createStamp(svg, pos, type) {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('data-tx', '0');
+            g.setAttribute('data-ty', '0');
+            g.setAttribute('data-stamp', type);
+
+            const color = drawing.color || '#ef4444';
+            const strokeW = Math.max(2, drawing.width);
+
+            if (type === 'maru') {
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', pos.x);
+                circle.setAttribute('cy', pos.y);
+                circle.setAttribute('r', 22);
+                circle.setAttribute('fill', 'none');
+                circle.setAttribute('stroke', color);
+                circle.setAttribute('stroke-width', strokeW);
+                g.appendChild(circle);
+            } else if (type === 'hanamaru') {
+                for (let i = 0; i < 12; i++) {
+                    const angle = (i * Math.PI * 2) / 12;
+                    const petal = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+                    petal.setAttribute('cx', pos.x + Math.cos(angle) * 22);
+                    petal.setAttribute('cy', pos.y + Math.sin(angle) * 22);
+                    petal.setAttribute('rx', 8);
+                    petal.setAttribute('ry', 14);
+                    petal.setAttribute('fill', 'none');
+                    petal.setAttribute('stroke', color);
+                    petal.setAttribute('stroke-width', Math.max(1.5, strokeW - 1));
+                    petal.setAttribute('transform', `rotate(${angle * 180 / Math.PI} ${pos.x + Math.cos(angle) * 22} ${pos.y + Math.sin(angle) * 22})`);
+                    g.appendChild(petal);
+                }
+                const inner = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                inner.setAttribute('cx', pos.x);
+                inner.setAttribute('cy', pos.y);
+                inner.setAttribute('r', 16);
+                inner.setAttribute('fill', 'none');
+                inner.setAttribute('stroke', color);
+                inner.setAttribute('stroke-width', strokeW);
+                g.appendChild(inner);
+            } else if (type === 'check') {
+                const check = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                check.setAttribute('d', `M ${pos.x - 22} ${pos.y} L ${pos.x - 7} ${pos.y + 16} L ${pos.x + 24} ${pos.y - 18}`);
+                check.setAttribute('fill', 'none');
+                check.setAttribute('stroke', color);
+                check.setAttribute('stroke-width', Math.max(5, strokeW + 2));
+                check.setAttribute('stroke-linecap', 'round');
+                check.setAttribute('stroke-linejoin', 'round');
+                g.appendChild(check);
+            } else if (type === 'arrow') {
+                const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                arrow.setAttribute('d', `M ${pos.x - 30} ${pos.y} H ${pos.x + 24} M ${pos.x + 8} ${pos.y - 14} L ${pos.x + 24} ${pos.y} L ${pos.x + 8} ${pos.y + 14}`);
+                arrow.setAttribute('fill', 'none');
+                arrow.setAttribute('stroke', color);
+                arrow.setAttribute('stroke-width', Math.max(4, strokeW + 1));
+                arrow.setAttribute('stroke-linecap', 'round');
+                arrow.setAttribute('stroke-linejoin', 'round');
+                g.appendChild(arrow);
+            } else if (type === 'good') {
+                const frame = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                frame.setAttribute('x', pos.x - 64);
+                frame.setAttribute('y', pos.y - 18);
+                frame.setAttribute('width', 128);
+                frame.setAttribute('height', 36);
+                frame.setAttribute('rx', 18);
+                frame.setAttribute('fill', 'rgba(255,255,255,0.72)');
+                frame.setAttribute('stroke', color);
+                frame.setAttribute('stroke-width', Math.max(2, strokeW));
+                g.appendChild(frame);
+                addSvgText(g, 'がんばったね', pos.x, pos.y + 1, { fill: color, size: 18, weight: 'bold' });
+            }
+
+            return g;
+        }
+
+        function addDrawingOverlay(paperDiv) {
+            // A4サイズ（縦297mm×210mm, or横）をpx換算してviewBoxに設定
+            const isLandscape = paperDiv.classList.contains('a4-landscape');
+            const W = isLandscape ? 297 * 3.7795 : 210 * 3.7795;
+            const H = isLandscape ? 210 * 3.7795 : 297 * 3.7795;
+
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.classList.add('drawing-overlay');
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+            svg.style.cssText = `
+                position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+                pointer-events: none; z-index: 100; overflow: visible;
+            `;
+            paperDiv.style.position = 'relative';
+            paperDiv.appendChild(svg);
+            attachDrawingEvents(svg);
+        }
+
+        function clearAllDrawings() {
+            document.querySelectorAll('.drawing-overlay').forEach(svg => {
+                // viewBox属性など以外のchild要素（描画内容）を削除
+                while (svg.firstChild) svg.removeChild(svg.firstChild);
+            });
+        }
+
+        // renderNotebook後にオーバーレイを付与するためにフック
+        const _origRender = renderNotebook;
+        function renderNotebookWithOverlay() {
+            // 再描画前に各ページの手書き内容を保存
+            const savedDrawings = [];
+            document.querySelectorAll('.a4-paper').forEach((p, i) => {
+                const overlay = p.querySelector('.drawing-overlay');
+                if (overlay) {
+                    // 選択ハイライト以外の要素を保存
+                    const els = Array.from(overlay.children).filter(c => !c.classList.contains('sel-highlight'));
+                    savedDrawings[i] = els.map(el => el.cloneNode(true));
+                }
+            });
+
+            clearSelection();
+            _origRender();
+
+            // 再描画後にオーバーレイを追加し、保存した手書き内容を復元
+            document.querySelectorAll('.a4-paper').forEach((p, i) => {
+                if (!p.querySelector('.drawing-overlay')) {
+                    addDrawingOverlay(p);
+                }
+                if (savedDrawings[i] && savedDrawings[i].length > 0) {
+                    const overlay = p.querySelector('.drawing-overlay');
+                    if (overlay) {
+                        savedDrawings[i].forEach(el => overlay.appendChild(el));
+                    }
+                }
+            });
+            
+            updateCharStatus();
+            updateCursorHighlight();
+        }
+
+        // ===== 補助テキスト/カーソル関連ロジック =====
+        function getMaxCharsPerLine() {
+            const tid = elements.templateSelect.value;
+            const tpl = TEMPLATES[tid];
+            if (tpl?.isGenko) return 20;
+            if (tpl?.isNumberPractice) return 10;
+            if (tpl?.isMath17) return 12;
+            if (tpl?.isMath22) return 12;
+
+            // 縦書き・横書きいずれも、1行の文字数を決めるのは「1行のマス数」(cols)。
+            // rows は改ページまでの行数であり、1行の容量ではない。
+            return parseInt(elements.cols.value) || 10;
+        }
+
+        function updateCharStatus() {
+            const statusEl = document.getElementById('charCountStatus');
+            if (!statusEl) return;
+
+            // 常に最終行ではなく、カーソルが今いる行・マス消費数を表示する
+            const caret = getCaretLogicalPosition(elements.input);
+            const currentLineNumber = caret.line + 1;
+            const logicalCharCount = caret.char;
+            const maxChars = getMaxCharsPerLine();
+
+            statusEl.innerHTML = `現在: <strong>${currentLineNumber}</strong>行目 / <strong>${logicalCharCount}</strong>マス消費 (改行まで: 残り<strong>${Math.max(0, maxChars - logicalCharCount)}</strong>マス)`;
+        }
+
+        // キャレット計算用ヘルパー
+        function getCaretCharacterOffsetWithin(element) {
+            const sel = window.getSelection();
+            if (!sel.rangeCount) return 0;
+
+            const range = sel.getRangeAt(0);
+            const targetNode = range.endContainer;
+            const targetOffset = range.endOffset;
+            let caretOffset = 0;
+            let found = false;
+            let lastCharWasNewline = false;
+
+            function countEditorNewlineBeforeBlock(node) {
+                if (node === element || node.nodeType !== Node.ELEMENT_NODE) return;
+                const style = window.getComputedStyle(node);
+                if (style.display === 'block' && caretOffset > 0 && !lastCharWasNewline) {
+                    caretOffset++;
+                    lastCharWasNewline = true;
+                }
+            }
+
+            function traverse(node) {
+                if (found) return;
+
+                if (node === targetNode) {
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        caretOffset += targetOffset;
+                        if (targetOffset > 0) {
+                            lastCharWasNewline = /[\r\n]$/.test(node.nodeValue.slice(0, targetOffset));
+                        }
+                    } else {
+                        for (let i = 0; i < targetOffset; i++) {
+                            traverse(node.childNodes[i]);
+                            if (found) return;
+                        }
+                    }
+                    found = true;
+                    return;
+                }
+
+                if (node.nodeType === Node.TEXT_NODE) {
+                    const val = node.nodeValue || '';
+                    caretOffset += val.length;
+                    if (val.length > 0) lastCharWasNewline = /[\r\n]$/.test(val);
+                    return;
+                }
+
+                if (node.nodeType === Node.ELEMENT_NODE) {
+                    countEditorNewlineBeforeBlock(node);
+                    if (node.nodeName === 'BR') {
+                        caretOffset++;
+                        lastCharWasNewline = true;
+                        return;
+                    }
+                    for (let child of node.childNodes) {
+                        traverse(child);
+                        if (found) return;
+                    }
+                }
+            }
+
+            traverse(element);
+            return caretOffset;
+        }
+
+        function getCaretLogicalPosition(element) {
+            const pos = getCaretCharacterOffsetWithin(element);
+            const text = (element.innerText || '').replace(/\r\n|\r/g, '\n');
+            const beforeCaret = text.slice(0, pos);
+            const lines = beforeCaret.split('\n');
+            return {
+                sourceIndex: pos,
+                line: lines.length - 1,
+                char: lines[lines.length - 1].length
+            };
+        }
+
+        function updateCursorHighlight() {
+            document.querySelectorAll('.active-cell-highlight').forEach(el => el.classList.remove('active-cell-highlight'));
+            
+            const enableHighlightBtn = document.getElementById('enableHighlight');
+            if (enableHighlightBtn && !enableHighlightBtn.checked) return;
+
+            const caret = getCaretLogicalPosition(elements.input);
+            let pos = caret.sourceIndex;
+            let target = document.querySelector(`.cell[data-logical-line="${caret.line}"][data-logical-char="${caret.char}"], .np-cell[data-logical-line="${caret.line}"][data-logical-char="${caret.char}"], .math22-cell[data-logical-line="${caret.line}"][data-logical-char="${caret.char}"]`);
+            if (!target && caret.char > 0) {
+                target = document.querySelector(`.cell[data-logical-line="${caret.line}"][data-logical-char="${caret.char - 1}"], .np-cell[data-logical-line="${caret.line}"][data-logical-char="${caret.char - 1}"], .math22-cell[data-logical-line="${caret.line}"][data-logical-char="${caret.char - 1}"]`);
+            }
+            if (!target && caret.line > 0) {
+                target = document.querySelector(`.cell[data-logical-line="${caret.line - 1}"]:last-of-type, .np-cell[data-logical-line="${caret.line - 1}"]:last-of-type, .math22-cell[data-logical-line="${caret.line - 1}"]:last-of-type`);
+            }
+            if (target) {
+                target.classList.add('active-cell-highlight');
+                return;
+            }
+
+            target = document.querySelector(`.cell[data-source-index="${pos}"], .np-cell[data-source-index="${pos}"], .math22-cell[data-source-index="${pos}"]`);
+            if (!target && pos > 0) {
+                for (let i = pos - 1; i >= 0; i--) {
+                    target = document.querySelector(`.cell[data-source-index="${i}"], .np-cell[data-source-index="${i}"], .math22-cell[data-source-index="${i}"]`);
+                    if (target) break;
+                }
+            }
+            if (target) {
+                target.classList.add('active-cell-highlight');
+            }
+        }
+
+        document.addEventListener('selectionchange', () => {
+            if (elements.input.contains(document.activeElement) || document.activeElement === elements.input) {
+                updateCharStatus();
+                updateCursorHighlight();
+            }
+        });
+
+        elements.scaleWrapper.addEventListener('pointerup', (e) => {
+            // セルや特定のUI要素以外をクリックした時のみメインエディタにフォーカスを戻す
+            if (e.target.closest('.cell, .np-cell, .math22-cell, .drawing-overlay, input, button')) return;
+            elements.input.focus();
+        });
+
+        // ===== イベントリスナー =====
+        if (document.getElementById('enableHighlight')) {
+            document.getElementById('enableHighlight').addEventListener('change', () => {
+                saveState();
+                updateCursorHighlight();
+            });
+        }
+        if (elements.directCellInput) {
+            elements.directCellInput.addEventListener('change', () => {
+                saveState();
+                renderNotebookWithOverlay();
+            });
+        }
+        
+        function toZenkaku(str) {
+            return str.replace(/[A-Za-z0-9\+\-\=\*\/\(\)\., \!]/g, function(s) {
+                if (s === ' ') return '　';
+                if (s === '-') return '－';
+                return String.fromCharCode(s.charCodeAt(0) + 0xFEE0);
+            });
+        }
+
+        let isComposing = false;
+        elements.input.addEventListener('compositionstart', () => { isComposing = true; });
+        elements.input.addEventListener('compositionend', () => { 
+            isComposing = false;
+            // 確定時にキャレット直前のテキストノードを全角化
+            applyZenkakuCurrentNode();
+            renderNotebookWithOverlay();
+        });
+
+        function applyZenkakuCurrentNode() {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                const node = sel.focusNode;
+                if (node && node.nodeType === Node.TEXT_NODE) {
+                    const origVal = node.nodeValue;
+                    const converted = toZenkaku(origVal);
+                    if (origVal !== converted) {
+                        const offset = sel.focusOffset;
+                        node.nodeValue = converted;
+                        try { sel.collapse(node, offset); } catch(e) {}
+                    }
+                }
+            }
+        }
+
+        elements.input.addEventListener('input', () => {
+            if (!isComposing) {
+                applyZenkakuCurrentNode();
+                renderNotebookWithOverlay();
+            }
+        });
+        
+        elements.showHeader.addEventListener('change', renderNotebookWithOverlay);
+        elements.cols.addEventListener('input', () => { elements.templateSelect.value = 'custom'; renderNotebookWithOverlay(); });
+        elements.rows.addEventListener('input', () => { elements.templateSelect.value = 'custom'; renderNotebookWithOverlay(); });
+        elements.style.addEventListener('change', () => { elements.templateSelect.value = 'custom'; renderNotebookWithOverlay(); });
+        let currentDirection = Array.from(elements.direction).find(r => r.checked).value;
+        elements.direction.forEach(radio => radio.addEventListener('change', (e) => {
+            if (e.target.checked && e.target.value !== currentDirection) {
+                elements.templateSelect.value = 'custom';
+                const temp = elements.cols.value;
+                elements.cols.value = elements.rows.value;
+                elements.rows.value = temp;
+                currentDirection = e.target.value;
+            }
+            renderNotebookWithOverlay();
+        }));
+
+        elements.templateSelect.addEventListener('change', (e) => {
+            const templateId = e.target.value;
+            const isSpecial = isSpecialTemplate(templateId);
+            elements.cols.disabled = !!isSpecial;
+            elements.rows.disabled = !!isSpecial;
+            elements.style.disabled = !!isSpecial;
+            elements.showHeader.disabled = !!isSpecial;
+            elements.direction.forEach(r => r.disabled = !!isSpecial);
+
+            if (templateId !== 'custom' && TEMPLATES[templateId]) {
+                const tpl = TEMPLATES[templateId];
+                if (!isSpecial) {
+                    elements.cols.value = tpl.cols;
+                    elements.rows.value = tpl.rows;
+                    elements.style.value = tpl.style;
+                    elements.direction.forEach(radio => {
+                        radio.checked = (radio.value === tpl.dir);
+                    });
+                    currentDirection = tpl.dir;
+                }
+            }
+            renderNotebookWithOverlay();
+        });
+
+        elements.fontSizeRatio.addEventListener('input', (e) => {
+            elements.fontSizeDisplay.textContent = e.target.value;
+            renderNotebookWithOverlay();
+        });
+
+        window.addEventListener('resize', () => {
+            adjustScale();
+            // リサイズ時はオーバーレイを再アタッチ（サイズ追従のため）
+            document.querySelectorAll('.a4-paper').forEach(p => {
+                if (!p.querySelector('.drawing-overlay')) addDrawingOverlay(p);
+            });
+        });
+
+        adjustScale();
+        renderNotebookWithOverlay();
+    </script>
+</body>
+</html>
